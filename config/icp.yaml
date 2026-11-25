@@ -1,0 +1,220 @@
+# Ideal customer profile (ICP) for Parallel's AI-native segment.
+# Every field here is sent to Parallel's APIs as written, so edit freely.
+
+findall:
+  # One FindAll run per industry; {industry} is that industry's description from industry_options.
+  objective: >-
+    FindAll AI-native software companies, at any funding stage, headquartered in the United States
+    or with a US office selling to US customers, whose AI agents or AI-powered products are sold
+    to {industry}. Return each company's own official website, never a Crunchbase, LinkedIn,
+    PitchBook or news page.
+  # The horizontal run (no industry filter) catches AI-native companies sold across industries.
+  objective_any: >-
+    FindAll AI-native software companies, at any funding stage, headquartered in the United States
+    or with a US office selling to US customers, that sell AI agents or AI-powered products to
+    businesses in any industry. Return each company's own official website, never a Crunchbase,
+    LinkedIn, PitchBook or news page.
+  entity_type: companies
+  # preview only evaluates 5-10 candidates: use it to test the setup, never for a real list.
+  generator: core          # preview | base | core | pro
+  match_limit: 25          # per FindAll run: one run per targeted industry (5 to 1000, billed per match)
+  match_conditions:
+    - name: ai_native_agent_product
+      description: >-
+        The company is AI-native: AI is the core of its product, not a feature added to an
+        older product, and it sells an AI agent or LLM-powered workflow that its customers
+        use (not only for internal use). Any funding stage, including bootstrapped.
+    - name: us_presence
+      description: >-
+        The company is headquartered in the United States, or has a US office and sells to
+        US customers.
+    - name: not_a_model_lab_or_search_vendor
+      description: >-
+        The company is not a foundation-model lab (e.g. OpenAI, Anthropic, Google DeepMind,
+        Mistral, Cohere, xAI) and does not sell a web search, crawling or answer-engine API or
+        consumer search product (e.g. Perplexity, You.com, Exa, Tavily, Brave, SerpAPI, Firecrawl).
+    # The industry condition is added from `targeting` below. There is no stage filter.
+    # Need for live web data is scored (web_data_use_case), not used as a filter.
+  # Existing Parallel customers are an expansion motion, not new-logo prospecting.
+  exclude_list:
+    - {name: Parallel Web Systems, url: https://parallel.ai}
+    - {name: Clay, url: https://www.clay.com}
+    - {name: Harvey, url: https://www.harvey.ai}
+    - {name: GC AI, url: https://gc.ai}  # existing Parallel customer (case study)
+    - {name: Notion, url: https://www.notion.so}
+    - {name: Opendoor, url: https://www.opendoor.com}
+    # Web search and answer-engine vendors: competitors, not prospects.
+    - {name: Perplexity, url: https://www.perplexity.ai}
+    - {name: You.com, url: https://you.com}
+    - {name: Exa, url: https://exa.ai}
+    - {name: Tavily, url: https://www.tavily.com}
+    - {name: Brave, url: https://brave.com}
+    - {name: SerpAPI, url: https://serpapi.com}
+    - {name: Firecrawl, url: https://www.firecrawl.dev}
+    # Foundation-model labs and horizontal platforms: not new-logo prospects for this motion.
+    - {name: Anthropic, url: https://www.anthropic.com}
+    - {name: OpenAI, url: https://openai.com}
+    - {name: Google DeepMind, url: https://deepmind.google}
+    - {name: Mistral AI, url: https://mistral.ai}
+    - {name: Cohere, url: https://cohere.com}
+    - {name: xAI, url: https://x.ai}
+    - {name: Hugging Face, url: https://huggingface.co}
+    # Acquired: now part of a larger company, so not an independent buyer.
+    - {name: Casetext, url: https://casetext.com}            # Thomson Reuters
+    - {name: Evisort, url: https://www.evisort.com}          # Workday
+    - {name: Lexion, url: https://www.lexion.ai}             # Docusign
+    - {name: Augmedix, url: https://www.augmedix.com}        # Commure
+
+# Who to target. Each becomes a FindAll match condition, so it filters at the source.
+# Any funding stage qualifies, as long as the company is AI-native.
+# Override per run:  pgtm run --industry legal,insurance
+# Each targeted industry gets its own FindAll run. With no --industry (or --industry all), every
+# industry below is searched, plus one horizontal run when include_horizontal is true.
+# With a named subset, an account is kept only if its enriched `industry` is one of those keys.
+targeting:
+  industries: []                                   # empty list = every industry below
+  include_horizontal: true                         # also search AI-native companies sold across industries
+  industry_options:                                # key: what FindAll is told the industry means
+    legal: legal services, law firms and legal operations
+    insurance: insurance carriers, brokers and underwriting
+    financial_services: >-
+      banks, lenders, asset managers, hedge funds, fintech, and corporate finance and
+      accounting teams (ERP, accounting, close, AP/AR, FP&A, audit and tax)
+    sales_gtm: sales, marketing and go-to-market teams
+    healthcare: healthcare providers, payers and life sciences
+    real_estate: real estate, property and proptech
+    supply_chain: procurement, logistics and supply chain
+    developer_tools: software engineers and developer tooling
+    recruiting_hr: recruiting, HR and talent
+    compliance_risk: compliance, KYC, AML and risk teams
+    customer_support: customer support, contact centers and customer experience teams
+    cybersecurity: security operations, threat intelligence and IT security teams
+    education: schools, universities, edtech and corporate learning
+    government: government agencies, public sector and defense
+    manufacturing: manufacturing, industrial, energy and construction
+    media_advertising: media, publishing and advertising
+    ecommerce_retail: ecommerce, retail and consumer brands
+  # Named accounts that are always researched for the industries you target, even if FindAll
+  # does not surface them. Enriched with the Task API using the same fields as FindAll matches.
+  seed_accounts:
+    legal:
+      - {name: Legora, url: https://legora.com}
+      - {name: Ivo, url: https://www.ivo.ai}
+    financial_services:
+      - {name: Campfire, url: https://campfire.ai}
+      - {name: Rillet, url: https://www.rillet.com}
+      - {name: DualEntry, url: https://www.dualentry.com}
+
+# Fields the Task API fills for every matched account (via FindAll enrich).
+enrichment:
+  processor: core
+  max_wait_s: 1200               # wait up to 20 min for enrichment to finish on every match
+  fields:
+    official_website:
+      description: >-
+        The company's own official website homepage, on its own domain (e.g. https://www.example.com).
+        Never a Crunchbase, LinkedIn, PitchBook, Tracxn, CB Insights, Wikipedia, news, job-board or
+        app-store URL. Return 'Not Found' if the official site cannot be confirmed.
+    agent_product:
+      description: "One sentence: the AI agent or AI feature the company sells, and who uses it."
+    web_data_use_case:
+      description: >-
+        Where live web data fits in the product. Return exactly one of: search_grounding,
+        enrichment, deep_research, monitoring, entity_discovery, other, unknown.
+    current_web_provider:
+      description: >-
+        Web search or retrieval provider the company publicly references (for example Exa,
+        Tavily, Bing, SerpAPI, Brave, Perplexity API, or an in-house crawler). Return
+        'Not Found' if there is no public reference.
+    latest_funding:
+      description: >-
+        Most recent funding round as 'Stage | Amount | YYYY-MM | Lead investor'.
+        Return 'Not Found' if unavailable.
+    ai_eng_hiring:
+      description: >-
+        Count or examples of currently open AI, ML, search or agent engineering roles on the
+        company's careers page. Return 'Not Found' if none are listed.
+    employee_count_estimate:
+      description: "Approximate employee count as a number range, e.g. '50-200'."
+    # Industry is filled from targeting.industry_options keys (see enrichment_fields() in config.py).
+    # Contacts: public business roles only, from company sites, press and public profiles. No emails.
+    technical_buyer_name:
+      description: >-
+        Full name of the person most likely to buy a web search or research API for the product
+        (e.g. Head of AI, VP Engineering, CTO), from the company website, press or a public
+        professional profile. Return 'Not Found' if it cannot be verified.
+    technical_buyer_title:
+      description: "Current job title of that person at the company."
+    technical_buyer_profile_url:
+      description: "URL of that person's public professional profile or company team page. 'Not Found' if none."
+    backup_contact_name:
+      description: >-
+        Full name of a second relevant leader (a different person from the technical buyer), such
+        as the CTO, a founder or the head of the agent or search team. 'Not Found' if none.
+    backup_contact_title:
+      description: "Current job title of the backup contact."
+    backup_contact_profile_url:
+      description: "URL of the backup contact's public professional profile or team page. 'Not Found' if none."
+
+# How the score is built. Points are multiplied by the Basis confidence factor.
+scoring:
+  confidence_factor: {high: 1.0, medium: 0.7, low: 0.4, missing: 0.6}
+  # Field points add up to 85; Monitor signals add up to 15, so the maximum score is 100.
+  points:
+    web_data_use_case: 25        # core use case present
+    current_web_provider: 20     # competitor named = displacement; in-house = 15; not found = 10
+    latest_funding: 15           # round within funding_window_months
+    ai_eng_hiring: 10
+    agent_product: 15
+  funding_window_months: 12
+  core_use_cases: [search_grounding, enrichment, deep_research, monitoring, entity_discovery]
+  competitors: [exa, tavily, serpapi, bing, brave, perplexity, you.com, firecrawl]
+  signal_bonus_per_event: 5
+  signal_bonus_cap: 15
+  tiers: {A: 70, B: 50}          # >= A is Tier A, >= B is Tier B, else Tier C
+
+# Search + Extract double-check of current_web_provider (it decides the pitch).
+verify:
+  top_n: 10
+  search_mode: advanced          # turbo | fast | basic | advanced
+  max_results: 8
+  extract_top: 3                 # pages to read in full with the Extract API
+
+monitors:
+  top_n: 50                      # one monitor per account, best first (lite, daily: about $0.15/day for 50)
+  frequency: 1d                  # 1h to 30d
+  processor: lite                # lite | base | core
+  include_backfill: true         # first run returns recent history (preview only)
+  query_template: >-
+    {name} ({url}): fundraising and investment news, product and AI agent launches, executive
+    hires, departures and role changes, notable new team members (e.g. heads of AI, engineering
+    or GTM leaders), partnerships, and hiring for AI, search or agent engineers
+  webhook_url: null              # optional server endpoint; Slack alerts use `pgtm alerts` instead
+
+# Slack digest of new trigger events. Set SLACK_WEBHOOK_URL in .env (Slack Incoming Webhook).
+alerts:
+  priority_signals: [funding, leadership_change, new_team_member, product_launch, competitor_mention]  # listed first
+  include_signals: [funding, leadership_change, new_team_member, product_launch, competitor_mention, hiring, partnership, other]
+  # When an event arrives, re-run the Task API on these fields of that account so the lead data
+  # stays current (core processor, about $0.025 per account). The Slack digest shows what changed.
+  refresh_fields:
+    leadership_change: [technical_buyer_name, technical_buyer_title, technical_buyer_profile_url,
+                        backup_contact_name, backup_contact_title, backup_contact_profile_url]
+    new_team_member: [technical_buyer_name, technical_buyer_title, technical_buyer_profile_url,
+                      backup_contact_name, backup_contact_title, backup_contact_profile_url]
+    funding: [latest_funding, funding_stage, employee_count_estimate]
+    product_launch: [agent_product, web_data_use_case]
+    hiring: [ai_eng_hiring]
+  refresh_processor: core
+  min_tier: C                    # alert on every monitored lead (A, B or C); raise to B or A to cut noise
+  max_event_age_days: 30   # skip news that happened longer ago (new monitors pull in older news first)
+  post_when_empty: false         # post "no new events" on quiet days
+
+briefs:
+  top_n: 10
+  processor: core
+
+# Deep Research: long cited markdown report for the very top accounts.
+deep_research:
+  top_n: 3
+  processor: pro                 # pro, ultra (deeper, slower, pricier); see config/pricing.yaml

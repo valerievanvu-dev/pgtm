@@ -1,0 +1,18 @@
+# US dollars per 1,000 calls, from https://docs.parallel.ai/getting-started/pricing
+# Checked 2026-11-24. Re-check before quoting numbers to a customer.
+parallel:
+  task: {lite: 5, base: 10, core: 25, core2x: 50, pro: 100, ultra: 300}
+  search: {turbo: 1, fast: 1, basic: 5, advanced: 5}
+  extract_per_1k_urls: 1
+  findall:                         # fixed fee per 1,000 runs, plus per 1,000 matches
+    preview: {fixed: 100, per_match: 0}
+    base: {fixed: 250, per_match: 30}
+    core: {fixed: 2000, per_match: 150}
+    pro: {fixed: 10000, per_match: 1000}
+  monitor: {lite: 3, base: 10}
+
+# Fill these in from each vendor's own pricing page before comparing cost.
+competitors:
+  exa_search: null
+  tavily_basic: null
+  tavily_advanced: null

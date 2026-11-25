@@ -1,0 +1,87 @@
+"""pgtm: AI-native prospecting engine and PoC scorecard built on Parallel's APIs."""
+from __future__ import annotations
+
+import argparse
+
+from . import alerts, brief, report, research, score, signals, tam, verify
+from .client import get_client
+
+
+def main(argv: list[str] | None = None) -> None:
+    import sys
+
+    from . import tracing
+
+    # Tracing is initialised in get_client(); the root span is a no-op until then, so start it lazily.
+    tracing.init()
+    with tracing.root_span(list(sys.argv[1:] if argv is None else argv)):
+        _main(argv)
+
+
+def _main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="pgtm", description=__doc__)
+    p.add_argument("--demo", action="store_true", help="run offline on synthetic data (no API key, no cost)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    def targeting(sp):
+        sp.add_argument("--industry", help="comma list of industry keys from config/icp.yaml, e.g. legal,insurance; omit or \"all\" for every industry plus a horizontal run")
+        return sp
+    targeting(sub.add_parser("run", help="full pipeline: tam, score, verify, signals, brief, research, report"))
+    tp = targeting(sub.add_parser("tam", help="FindAll + enrich: build the account list"))
+    tp.add_argument("--refresh", action="store_true",
+                    help="re-fetch results of the last FindAll run (picks up late enrichments; no new search, no FindAll cost)")
+    sub.add_parser("score", help="score and rank accounts, write out/accounts.csv")
+    sub.add_parser("verify", help="Search + Extract: double-check each top account's current web provider")
+    sg = sub.add_parser("signals", help="Monitor: create monitors or pull events")
+    sg.add_argument("action", choices=["create", "pull"])
+    sub.add_parser("brief", help="Task API: cited briefs for the top accounts")
+    sub.add_parser("research", help="Task API Deep Research: long cited report for the top 3")
+    sub.add_parser("report", help="write out/report.html")
+    al = sub.add_parser("alerts", help="pull new Monitor events, re-score, post a Slack digest (run daily)")
+    al.add_argument("--dry-run", action="store_true", help="build the message without posting it")
+    al.add_argument("--no-refresh", action="store_true", help="do not re-enrich lead fields affected by new events")
+    sc = sub.add_parser("scorecard", help="PoC scorecard")
+    sc.add_argument("track", choices=["enrichment", "search", "all"])
+    sc.add_argument("--processors", default="lite,base,core")
+    sc.add_argument("--modes", default="turbo,fast,basic,advanced")
+    sc.add_argument("--competitors", default="", help="comma list: exa,tavily (needs EXA_API_KEY / TAVILY_API_KEY)")
+    sc.add_argument("--repeats", type=int, default=1, help="Parallel's eval guide recommends 3+")
+    a = p.parse_args(argv)
+    from . import config
+    config.use_demo(a.demo)
+    client = get_client(a.demo)
+    print("Mode: DEMO (fictional data, out/demo/)" if a.demo else "Mode: LIVE (Parallel API, out/)")
+
+    if a.cmd in ("run", "tam"):
+        ind = [x.strip() for x in a.industry.split(",")] if a.industry else None
+        if getattr(a, "refresh", False):
+            st = config.load_state()
+            ids = st.get("findall_ids") or ([st["findall_id"]] if st.get("findall_id") else [])
+            if not ids:
+                raise SystemExit("No previous FindAll run to refresh. Run `pgtm run` first.")
+            print(f"Refreshing results of {', '.join(ids)}"); tam.collect(client, ids, poll_s=0 if a.demo else 15)
+        else:
+            print("1/7 FindAll + enrich (Task API)"); tam.build_tam(client, poll_s=0 if a.demo else 15, industries=ind)
+    if a.cmd in ("run", "score"):
+        print("2/7 Score"); score.score_all()
+    if a.cmd in ("run", "verify"):
+        print("3/7 Search + Extract: verify current provider"); verify.verify_providers(client); score.score_all()
+    if a.cmd == "run" or (a.cmd == "signals" and a.action == "create"):
+        print("4/7 Monitors"); signals.create_monitors(client)
+    if a.cmd == "run" or (a.cmd == "signals" and a.action == "pull"):
+        print("5/7 Pull signals and re-score"); signals.pull_events(client); score.score_all()
+    if a.cmd in ("run", "brief"):
+        print("6/7 Briefs (Task API)"); brief.write_briefs(client)
+    if a.cmd in ("run", "research"):
+        print("7/7 Deep Research (Task API)"); research.deep_research(client)
+    if a.cmd in ("run", "report"):
+        print("Report ->", report.write(a.demo))
+    if a.cmd == "alerts":
+        alerts.run(client, dry_run=a.dry_run, demo=a.demo, no_refresh=a.no_refresh)
+        print("Report ->", report.write(a.demo))
+    if a.cmd == "scorecard":
+        from .scorecard import run as sc_run
+        print("Scorecard ->", sc_run.main(client, a))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,40 @@
+# Daily Slack digest of new trigger events.
+# Repo secrets needed: PARALLEL_API_KEY, SLACK_WEBHOOK_URL. Optional: BRAINTRUST_API_KEY (traces every Parallel call).
+# First time: run this workflow manually with command "run" to build accounts and create monitors.
+# out/state.json (accounts, monitor IDs, already-alerted events) is carried between runs in the Actions cache.
+name: daily-alerts
+
+# The schedule is off because the digest already runs on a local Mac at 8:00 (launchd, scripts/daily_alerts.sh).
+# To run it here instead, add the repo secrets and uncomment the schedule block below.
+on:
+  # schedule:
+  #   - cron: "7 15 * * 1-5"      # 15:07 UTC = 7:07 AM Pacific (8:07 AM during daylight time), weekdays
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "pgtm command to run"
+        default: alerts
+        type: choice
+        options: [alerts, run]
+
+jobs:
+  alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[observability]"
+      - name: Restore state
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: pgtm-state-${{ github.run_id }}
+          restore-keys: pgtm-state-
+      - name: Run
+        env:
+          PARALLEL_API_KEY: ${{ secrets.PARALLEL_API_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          BRAINTRUST_API_KEY: ${{ secrets.BRAINTRUST_API_KEY }}  # optional: unset = tracing off
+        run: pgtm ${{ inputs.command || 'alerts' }}
