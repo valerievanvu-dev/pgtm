@@ -5,3 +5,7 @@ __pycache__/
 out/
 scorecard/gold_enrichment.jsonl
 scorecard/gold_search.jsonl
+
+# Private gold-set drafts (your hand-checked answers)
+scorecard/gold_*.csv
+.DS_Store

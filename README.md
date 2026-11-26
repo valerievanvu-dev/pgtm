@@ -99,7 +99,8 @@ count failures, repeat at least three times, and read results as a Pareto fronti
 The `.example.jsonl` files are fictional and only exist for demo mode. For a real run,
 create `scorecard/gold_enrichment.jsonl` and `scorecard/gold_search.jsonl` (same format,
 these take priority) from questions you have actually answered and verified by hand,
-for example from your equity research. Include fresh facts that model weights can't know.
+for example from your equity research. Include fresh facts that model weights can't know. When sources disagree, either leave the
+fact out or list every acceptable answer: `"hq_city": ["New York", "Tel Aviv"]`.
 
 ```jsonl
 {"id": "e01", "input": {"company_name": "…", "company_url": "https://…"}, "expected": {"founded_year": "…", "hq_city": "…"}}
