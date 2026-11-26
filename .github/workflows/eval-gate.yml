@@ -1,0 +1,69 @@
+# Eval regression gate. A pull request that makes quality worse gets a red X.
+#
+#   checks  every PR and push: unit tests + the demo eval (offline, free, exact match to baseline)
+#   live    same events, plus nightly with 3 repeats: real Parallel API on your private gold set,
+#           with tolerance bands. Runs only when the PARALLEL_API_KEY secret exists, so pull
+#           requests from forks (which never get secrets) run the checks job only.
+#
+# Repo secrets for the live job:
+#   PARALLEL_API_KEY       your API key
+#   GOLD_ENRICHMENT_JSONL  the contents of scorecard/gold_enrichment.jsonl. It stays a secret, so
+#                          the gold answers never appear in the repo, the same rule the eval plan
+#                          asks buyers to follow.
+# To make the gate block merges: Settings > Branches > branch protection on main >
+# "Require status checks to pass" > select "checks" (and "live" once its baseline is set).
+name: eval-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 9 * * *"            # 09:00 UTC nightly: full live run with 3 repeats
+  workflow_dispatch:
+
+concurrency:                         # a new push cancels the older run of the same branch
+  group: eval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Unit tests
+        run: pytest -q
+      - name: Demo eval gate
+        run: pgtm gate --tier demo
+
+  live:
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      PARALLEL_API_KEY: ${{ secrets.PARALLEL_API_KEY }}
+    steps:
+      - name: Skip without an API key
+        if: env.PARALLEL_API_KEY == ''
+        run: echo "No PARALLEL_API_KEY secret (or a fork PR) - live gate skipped." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.PARALLEL_API_KEY != ''
+      - uses: actions/setup-python@v5
+        if: env.PARALLEL_API_KEY != ''
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: env.PARALLEL_API_KEY != ''
+        run: pip install -e .
+      - name: Write the private gold set
+        if: env.PARALLEL_API_KEY != ''
+        env:
+          GOLD: ${{ secrets.GOLD_ENRICHMENT_JSONL }}
+        run: '[ -n "$GOLD" ] && printf "%s\n" "$GOLD" > scorecard/gold_enrichment.jsonl || echo "GOLD_ENRICHMENT_JSONL not set"'
+      - name: Live eval gate
+        if: env.PARALLEL_API_KEY != ''
+        run: pgtm gate --tier live --repeats ${{ github.event_name == 'schedule' && 3 || 1 }}

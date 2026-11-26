@@ -214,6 +214,12 @@ briefs:
   top_n: 10
   processor: core
 
+# Eval plan: the use case, decision criteria and draft gold questions to agree with the champion
+# before their eval starts (`pgtm evalplan`). Not part of `pgtm run`: run it for accounts in an active deal.
+evalplan:
+  top_n: 5
+  processor: core
+
 # Deep Research: long cited markdown report for the very top accounts.
 deep_research:
   top_n: 3

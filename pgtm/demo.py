@@ -210,7 +210,12 @@ class _TaskRun:
             })
         name = inp.get("company_name", "")
         slug = name.lower().replace(" ", "")[:12] or "company"
-        if "why_now" in props:
+        if "gold_questions" in props:
+            content, basis = _demo_evalplan(inp), [
+                {"field": k, "reasoning": "Synthesized from public pages.", "confidence": "medium",
+                 "citations": [_cite(slug, "docs", "demo excerpt"), _cite(slug, "blog/search-stack", "demo excerpt")]}
+                for k in ("use_case", "decision_criteria", "gold_questions")]
+        elif "why_now" in props:
             content = {
                 "why_now": f"{name} shipped new agent features this quarter and is hiring retrieval engineers.",
                 "parallel_angle": f"{inp.get('web_data_use_case', 'research')}: cited web research inside their core agent workflow.",
@@ -284,6 +289,27 @@ class FakeParallel:
 
 
 TODAY = date(2026, 11, 24)
+
+
+def _demo_evalplan(inp: dict) -> dict:
+    name, prod = inp.get("company_name", "The company"), inp.get("agent_product", "its agent")
+    use = (inp.get("web_data_use_case") or "research").replace("_", " ")
+    w = {"accuracy": 35, "citation_quality": 25, "freshness": 15, "latency": 10, "cost": 10, "coverage": 5}
+    topics = ["latest funding round and lead investor", "current CEO", "newest product launched",
+              "most recent acquisition", "headquarters city", "number of open engineering roles",
+              "latest regulatory filing date", "largest customer announced this year", "current pricing tier names",
+              "founding year", "most recent partnership", "newest executive hire"]
+    return {
+        "use_case": f"{name} sells {prod[0].lower() + prod[1:]}; each customer task starts with {use} on public web sources. "
+                    "A wrong or uncited fact reaches the end user directly and erodes trust in the agent.",
+        "eval_question": f"Which provider gives the most accurate, cited answers for {name}'s {use} step within 5 seconds per query?",
+        "decision_criteria": [{"criterion": k, "weight": v, "why": f"Demo rationale for {k.replace('_', ' ')}."} for k, v in w.items()],
+        "gold_questions": [{"question": f"For a company that {name}'s users look up, what is its {t}?",
+                            "tests": f"{use} on a single entity fact", "needs_recent_data": i % 2 == 0,
+                            "search_queries": f"company {t.split()[0]} {t.split()[-1]} | {t} 2026"} for i, t in enumerate(topics)],
+        "risks": "Questions the model already knows from training | Sources behind logins that no vendor can read | One run per setup hides variance",
+        "pre_go_questions": "Who signs off on the result? | What accuracy counts as a pass? | What p95 latency is acceptable in production? | How does the current setup score on the same questions?",
+    }
 
 
 def _deep_report(name: str, slug: str) -> str:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 
-from . import alerts, brief, report, research, score, signals, tam, verify
+from . import alerts, brief, evalplan, report, research, score, signals, tam, verify
 from .client import get_client
 
 
@@ -35,6 +35,9 @@ def _main(argv: list[str] | None = None) -> None:
     sg.add_argument("action", choices=["create", "pull"])
     sub.add_parser("brief", help="Task API: cited briefs for the top accounts")
     sub.add_parser("research", help="Task API Deep Research: long cited report for the top 3")
+    ep = sub.add_parser("evalplan", help="Task API: draft the eval plan (use case, criteria, gold questions) to agree with each top account before its eval starts")
+    ep.add_argument("--account", help="one account by name (substring match); default: the top accounts")
+    ep.add_argument("--top", type=int, help="how many top accounts (default: evalplan.top_n in config/icp.yaml)")
     sub.add_parser("report", help="write out/report.html")
     al = sub.add_parser("alerts", help="pull new Monitor events, re-score, post a Slack digest (run daily)")
     al.add_argument("--dry-run", action="store_true", help="build the message without posting it")
@@ -45,7 +48,15 @@ def _main(argv: list[str] | None = None) -> None:
     sc.add_argument("--modes", default="turbo,fast,basic,advanced")
     sc.add_argument("--competitors", default="", help="comma list: exa,tavily (needs EXA_API_KEY / TAVILY_API_KEY)")
     sc.add_argument("--repeats", type=int, default=1, help="Parallel's eval guide recommends 3+")
+    gt = sub.add_parser("gate", help="eval regression gate: compare quality to scorecard/baseline.json, exit 1 on a drop (used in CI)")
+    gt.add_argument("--tier", choices=["demo", "live"], default="demo", help="demo: offline, exact; live: real API, private gold set, tolerance bands")
+    gt.add_argument("--processors", default="core", help="live tier: processors to check")
+    gt.add_argument("--repeats", type=int, default=1, help="live tier: 1 on pull requests, 3 nightly")
+    gt.add_argument("--update-baseline", action="store_true", help="save these results as the new baseline (commit the file)")
     a = p.parse_args(argv)
+    if a.cmd == "gate":  # picks its own client per tier
+        from . import gate
+        raise SystemExit(gate.main(a))
     from . import config
     config.use_demo(a.demo)
     client = get_client(a.demo)
@@ -73,6 +84,8 @@ def _main(argv: list[str] | None = None) -> None:
         print("6/7 Briefs (Task API)"); brief.write_briefs(client)
     if a.cmd in ("run", "research"):
         print("7/7 Deep Research (Task API)"); research.deep_research(client)
+    if a.cmd == "evalplan":
+        print("Eval plans (Task API)"); evalplan.write_plans(client, account=a.account, top_n=a.top)
     if a.cmd in ("run", "report"):
         print("Report ->", report.write(a.demo))
     if a.cmd == "alerts":
