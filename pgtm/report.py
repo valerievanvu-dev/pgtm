@@ -167,6 +167,13 @@ def _card(i: int, a: dict) -> str:
                  f'<p><b>Parallel angle.</b> {e(br.get("parallel_angle", ""))}</p>'
                  f'<p><b>Likely objection.</b> {e(br.get("likely_objection", ""))}</p>'
                  f'<p><b>Discovery questions</b></p><ol style="margin:0;padding-left:18px">{qs}</ol></div>')
+    ep = a.get("evalplan")
+    if ep:
+        from .evalplan import slug
+        top3 = ", ".join(f"{r['criterion'].replace('_', ' ')} {r['weight']}%" for r in ep.get("decision_criteria", [])[:3])
+        brief += (f'<div class="box" style="margin-top:10px"><p><b>Eval plan.</b> {e(ep.get("eval_question", ""))}</p>'
+                  f'<p>Top criteria: {e(top3)} · {len(ep.get("gold_questions", []))} draft gold questions · '
+                  f'<a href="evalplans/{e(slug(a["name"]))}/eval_plan.md">open plan</a></p></div>')
     short = {"web_data_use_case": "use case", "current_web_provider": "provider", "latest_funding": "funding",
              "ai_eng_hiring": "hiring", "agent_product": "product"}
     parts = " · ".join(f"{short.get(k, k)} {p['points']:g}/{p['max']}" for k, p in a["score_parts"].items())

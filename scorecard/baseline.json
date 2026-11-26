@@ -1,0 +1,90 @@
+{
+  "tolerances": {
+    "accuracy_drop": 0.05,
+    "wrong_rate_rise": 0.05,
+    "max_error_rate": 0.05,
+    "p95_ratio": 1.5
+  },
+  "demo": {
+    "task:lite": {
+      "accuracy": 0.6666666666666666,
+      "wrong_rate": 0.10416666666666667,
+      "abstain_rate": 0.22916666666666666,
+      "error_rate": 0.0,
+      "p95_s": 81.05611359895592,
+      "calibration": {
+        "high": {
+          "n": 21,
+          "acc": 0.9047619047619048
+        },
+        "medium": {
+          "n": 10,
+          "acc": 1.0
+        },
+        "low": {
+          "n": 6,
+          "acc": 0.5
+        }
+      }
+    },
+    "task:base": {
+      "accuracy": 0.75,
+      "wrong_rate": 0.125,
+      "abstain_rate": 0.125,
+      "error_rate": 0.0,
+      "p95_s": 74.38565326542759,
+      "calibration": {
+        "high": {
+          "n": 26,
+          "acc": 0.9230769230769231
+        },
+        "medium": {
+          "n": 11,
+          "acc": 0.9090909090909091
+        },
+        "low": {
+          "n": 5,
+          "acc": 0.4
+        }
+      }
+    },
+    "task:core": {
+      "accuracy": 0.9375,
+      "wrong_rate": 0.0625,
+      "abstain_rate": 0.0,
+      "error_rate": 0.0,
+      "p95_s": 109.84954465935591,
+      "calibration": {
+        "high": {
+          "n": 30,
+          "acc": 0.9666666666666667
+        },
+        "medium": {
+          "n": 16,
+          "acc": 0.875
+        },
+        "low": {
+          "n": 2,
+          "acc": 1.0
+        }
+      }
+    },
+    "parallel:turbo": {
+      "accuracy": 0.5833333333333334,
+      "error_rate": 0.0
+    },
+    "parallel:fast": {
+      "accuracy": 0.6666666666666666,
+      "error_rate": 0.0
+    },
+    "parallel:basic": {
+      "accuracy": 0.75,
+      "error_rate": 0.0
+    },
+    "parallel:advanced": {
+      "accuracy": 0.8333333333333334,
+      "error_rate": 0.0
+    }
+  },
+  "demo_updated": "2026-11-26"
+}

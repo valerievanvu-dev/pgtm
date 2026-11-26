@@ -37,11 +37,20 @@ def _match(got, want) -> bool:
     return bool(g) and bool(w) and (g == w or w in g or g in w)
 
 
-def _load(name: str) -> list[dict]:
+def _load(name: str, which: str = "auto") -> list[dict]:
+    """which: 'auto' (your real file if present, else the example), 'real' or 'example'."""
     real, example = HERE / name, HERE / name.replace(".jsonl", ".example.jsonl")
-    path = real if real.exists() else example
+    if which == "real" and not real.exists():
+        raise FileNotFoundError(real)
+    path = example if which == "example" else real if real.exists() else example
     rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
-    print(f"  gold set: {path.name} ({len(rows)} rows)")
+    # A blank answer would match every excerpt, so rows the buyer has not answered yet are skipped.
+    kept = [r for r in rows if str(r.get("answer", "x")).strip() and all(str(v).strip() for v in (r.get("expected") or {"_": "x"}).values())]
+    skipped = len(rows) - len(kept)
+    print(f"  gold set: {path.name} ({len(kept)} rows" + (f", {skipped} without an answer skipped)" if skipped else ")"))
+    rows = kept
+    if not rows:
+        raise SystemExit(f"{path.name} has no answered rows. Fill in the answers first.")
     return rows
 
 
@@ -62,8 +71,8 @@ def _pct(xs: list[float], q: float) -> float:
 
 
 # ---------------------------------------------------------------- Track A
-def enrichment(client, processors: list[str], repeats: int) -> list[dict]:
-    gold = _load("gold_enrichment.jsonl")
+def enrichment(client, processors: list[str], repeats: int, gold: list[dict] | None = None) -> list[dict]:
+    gold = gold if gold is not None else _load("gold_enrichment.jsonl")
     fields = sorted({k for r in gold for k in r["expected"]})
     schema = {"type": "object", "additionalProperties": False, "required": fields,
               "properties": {k: {"type": "string", "description": f"{k.replace('_', ' ')}. Return 'Not Found' if you cannot verify it."} for k in fields}}
@@ -136,8 +145,8 @@ def _tavily(q: str, k: int) -> list[str]:
 COMPETITORS = {"exa": (_exa, "EXA_API_KEY", "exa_search"), "tavily": (_tavily, "TAVILY_API_KEY", "tavily_advanced")}
 
 
-def search(client, modes: list[str], competitors: list[str], repeats: int, k: int = 5) -> list[dict]:
-    gold = _load("gold_search.jsonl")
+def search(client, modes: list[str], competitors: list[str], repeats: int, k: int = 5, gold: list[dict] | None = None) -> list[dict]:
+    gold = gold if gold is not None else _load("gold_search.jsonl")
     prices = config.pricing()
     configs = [(f"parallel:{m}", m) for m in modes]
     for c in competitors:

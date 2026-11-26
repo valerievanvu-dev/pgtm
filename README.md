@@ -49,6 +49,35 @@ Design choices worth noting:
 - **Structured monitor output.** Signals come back as typed JSON, so they can drive
   routing (for example, a `competitor_mention` goes to the account executive the same day).
 
+## Eval plan: set up the buyer's eval before it starts
+
+The buyer's eval harness is now a fourth party in the deal, alongside the seller, the buyer
+and the competitor. Buyers keep it neutral: the seller doesn't touch it. The seller can still
+do the work before the run: agree the use case, the decision criteria and what the harness
+must look like. `pgtm evalplan` drafts that for each top account, for the champion to take
+into their own harness.
+
+Each plan (`out/evalplans/<account>/eval_plan.md`) has:
+- **Use case and the eval question**, from the Task API, grounded in the company's product and docs.
+- **Weighted decision criteria** (accuracy, citation quality, freshness, latency, cost, coverage),
+  rescaled to 100%, with a blank pass mark for the buyer to set.
+- **What to compare**, chosen by rule, not by the model: the incumbent from the verified
+  `current_web_provider` as the baseline, the Parallel product and tiers that fit the use case,
+  and any competitor the scorecard has an adapter for, plus the exact `pgtm scorecard` command.
+- **12 draft gold questions**, at least half needing information from the last 6 months. They
+  are questions only: **the buyer writes and checks every answer**, so the seller cannot steer
+  the result. The same questions are in `gold_search.template.jsonl` with blank answers. The
+  scorecard skips rows without an answer, so a half-filled file never inflates recall.
+- **Harness rules** from Parallel's eval guide, **ways this eval could mislead**, and a checklist
+  to agree before the eval starts.
+
+```bash
+pgtm evalplan                     # top 5 accounts (evalplan.top_n)
+pgtm evalplan --account "Acme"    # one account in an active deal
+```
+
+It is not part of `pgtm run`: run it for accounts in an active deal. The report links each plan.
+
 ## PoC scorecard
 
 Follows Parallel's own guide, [How to Eval Parallel Search](https://docs.parallel.ai/search/evaluating-search.md):
@@ -77,6 +106,28 @@ for example from your equity research. Include fresh facts that model weights ca
 {"id": "s01", "problem": "…question…", "answer": "…short gold answer…", "search_queries": ["3-6 word query"]}
 ```
 
+## Eval regression gate
+
+A prompt or config change can make the output worse without breaking any code, so ordinary
+tests miss it. The gate runs the evals on every pull request and fails it (red X) if quality
+drops below the baseline saved in `scorecard/baseline.json`.
+
+| Layer | What it checks | When | Pass rule |
+|---|---|---|---|
+| Unit tests (`tests/`) | Rules: blank gold answers skipped, weights sum to 100, incumbent detection, confidence discount | every PR | exact |
+| Demo gate (`pgtm gate --tier demo`) | Scorecard metrics on the offline client, and eval plan structure (12 questions, 6 recent and 6 stable, answers blank) | every PR | **exact match** to baseline: the demo is deterministic, so any change means the code changed behaviour |
+| Live gate (`pgtm gate --tier live`) | Real Task API accuracy, wrong-answer rate, error rate, p95 latency and calibration on your private gold set | every PR (1 repeat), nightly (3 repeats) | **tolerance band**: accuracy may drop at most 5 points, wrong rate may rise at most 5 points, p95 at most 1.5x. Live results vary, so an exact match would fail at random |
+
+- **Baselines change on purpose.** `pgtm gate --tier demo --update-baseline` rewrites the numbers;
+  committing that file in a PR is the reviewable decision that the new level is acceptable.
+- **Calibration is gated.** High-confidence fields must be at least as accurate as low-confidence
+  ones, because the scoring trusts Basis confidence.
+- **The gold set stays private.** In CI it comes from the `GOLD_ENRICHMENT_JSONL` secret, never the
+  repo, which is the same rule the eval plan asks buyers to follow. Without the secret (or on a
+  fork PR) the live job is skipped.
+- Workflow: `.github/workflows/eval-gate.yml`. To block merges, require the `checks` status in
+  branch protection.
+
 ## Run it
 
 ```bash
@@ -87,6 +138,9 @@ cp .env.example .env              # add PARALLEL_API_KEY
 pgtm --demo run                   # offline, fictional data -> out/demo/
 pgtm run                          # live: tam → score → verify → monitors → signals → briefs → deep research → report
 pgtm run --industry legal,insurance   # targeted run (any stage)
+pgtm evalplan --account "Acme"   # eval plan to agree with the champion before their eval starts
+pgtm gate --tier demo             # eval regression gate (CI runs this on every PR)
+pytest -q                         # unit tests (pip install -e ".[dev]")
 pgtm alerts                       # daily: new events -> Slack (also refreshes scores and report)
 pgtm scorecard all --repeats 3 --competitors exa,tavily
 ```
@@ -155,6 +209,10 @@ pgtm/alerts.py           Slack digest of new trigger events
 .github/workflows/       daily alerts schedule
 pgtm/signals.py          Monitor create / pull
 pgtm/brief.py            Task API account briefs
+pgtm/evalplan.py         Task API eval plan + gold-question template per account
+pgtm/gate.py             eval regression gate (demo: exact; live: tolerance bands)
+tests/                   unit tests for the hard rules
+scorecard/baseline.json  saved metrics the gate compares against
 pgtm/report.py           HTML report
 pgtm/scorecard/          PoC harness + HTML
 pgtm/demo.py             offline client built from the SDK's own response models
