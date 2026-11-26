@@ -29,6 +29,11 @@ def test_gold_set_with_no_answers_stops(tmp_path, monkeypatch):
     raise AssertionError("expected SystemExit")
 
 
+def test_any_listed_answer_counts():
+    assert sc._match("Tel Aviv, Israel", ["New York", "Tel Aviv"])
+    assert not sc._match("London", ["New York", "Tel Aviv"])
+
+
 def test_match_is_normalised_but_not_empty():
     assert sc._match("Chicago, IL", "chicago")
     assert not sc._match("", "chicago")

@@ -33,6 +33,9 @@ def _norm(s) -> str:
 
 
 def _match(got, want) -> bool:
+    """`want` may be a list of acceptable answers (e.g. a company with two listed HQs): any one counts."""
+    if isinstance(want, list):
+        return any(_match(got, w) for w in want)
     g, w = _norm(got), _norm(want)
     return bool(g) and bool(w) and (g == w or w in g or g in w)
 
@@ -45,7 +48,7 @@ def _load(name: str, which: str = "auto") -> list[dict]:
     path = example if which == "example" else real if real.exists() else example
     rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     # A blank answer would match every excerpt, so rows the buyer has not answered yet are skipped.
-    kept = [r for r in rows if str(r.get("answer", "x")).strip() and all(str(v).strip() for v in (r.get("expected") or {"_": "x"}).values())]
+    kept = [r for r in rows if str(r.get("answer", "x")).strip() and all(str(v).strip() and v != [] for v in (r.get("expected") or {"_": "x"}).values())]
     skipped = len(rows) - len(kept)
     print(f"  gold set: {path.name} ({len(kept)} rows" + (f", {skipped} without an answer skipped)" if skipped else ")"))
     rows = kept

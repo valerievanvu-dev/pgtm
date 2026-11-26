@@ -86,5 +86,29 @@
       "error_rate": 0.0
     }
   },
-  "demo_updated": "2026-11-26"
+  "demo_updated": "2026-11-26",
+  "live": {
+    "task:core": {
+      "accuracy": 0.9555555555555556,
+      "wrong_rate": 0.044444444444444446,
+      "abstain_rate": 0.0,
+      "error_rate": 0.0,
+      "p95_s": 172.39046020805836,
+      "calibration": {
+        "high": {
+          "n": 18,
+          "acc": 1.0
+        },
+        "medium": {
+          "n": 27,
+          "acc": 0.9259259259259259
+        },
+        "low": {
+          "n": 0,
+          "acc": null
+        }
+      }
+    }
+  },
+  "live_updated": "2026-11-26"
 }

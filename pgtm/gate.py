@@ -42,7 +42,7 @@ class Report:
         return any(s == "FAIL" for s, _, _ in self.rows)
 
     def markdown(self, title: str) -> str:
-        icon = {"PASS": "✅", "FAIL": "❌", "SKIP": "⏭️"}
+        icon = {"PASS": "✅", "FAIL": "❌", "SKIP": "⏭️", "MISS": "🔎"}
         lines = [f"## {title}: {'FAILED' if self.failed else 'passed'}", "", "| | Check | Detail |", "|---|---|---|"]
         lines += [f"| {icon[s]} | {n} | {d} |" for s, n, d in self.rows]
         return "\n".join(lines) + "\n"
@@ -122,7 +122,13 @@ def live(rep: Report, processors: list[str], repeats: int) -> dict:
     except FileNotFoundError:
         rep.skip("live", "no scorecard/gold_enrichment.jsonl (in CI: set the GOLD_ENRICHMENT_JSONL secret)")
         return {}
-    measured = _metrics(sc.enrichment(get_client(False), processors, repeats, gold=gold))
+    rows = sc.enrichment(get_client(False), processors, repeats, gold=gold)
+    for r in rows:  # failure analysis: name every miss, not just the rate
+        for c in r["cells"]:
+            if c["verdict"] in ("wrong", "error"):
+                rep.rows.append(("MISS", f"{r['config']} {c['id']} {c['field']}",
+                                 f"got {str(c['got'])[:60]!r}, gold {c['want']!r} (confidence {c['confidence']})"))
+    measured = _metrics(rows)
     bl = _load_baseline()
     base, tol = bl.get("live", {}), {**DEFAULT_TOL, **bl.get("tolerances", {})}
     for name, m in measured.items():
