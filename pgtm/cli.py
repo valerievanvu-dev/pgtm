@@ -38,6 +38,7 @@ def _main(argv: list[str] | None = None) -> None:
     ep = sub.add_parser("evalplan", help="Task API: draft the eval plan (use case, criteria, gold questions) to agree with each top account before its eval starts")
     ep.add_argument("--account", help="one account by name (substring match); default: the top accounts")
     ep.add_argument("--top", type=int, help="how many top accounts (default: evalplan.top_n in config/icp.yaml)")
+    ep.add_argument("--hard", action="store_true", help="harder questions (described not named, buried, two hops) for when a first set scores ~100%% everywhere")
     sub.add_parser("report", help="write out/report.html")
     al = sub.add_parser("alerts", help="pull new Monitor events, re-score, post a Slack digest (run daily)")
     al.add_argument("--dry-run", action="store_true", help="build the message without posting it")
@@ -98,7 +99,7 @@ def _main(argv: list[str] | None = None) -> None:
         from . import kit
         kit.main(client, a)
     if a.cmd == "evalplan":
-        print("Eval plans (Task API)"); evalplan.write_plans(client, account=a.account, top_n=a.top)
+        print("Eval plans (Task API)"); evalplan.write_plans(client, account=a.account, top_n=a.top, hard=a.hard)
     if a.cmd in ("run", "report"):
         print("Report ->", report.write(a.demo))
     if a.cmd == "alerts":

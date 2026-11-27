@@ -51,8 +51,8 @@ def init(plan_dir: str | None, name: str | None) -> Path:
     setups = list(DEFAULT_SETUPS)
     if plan and (plan / "gold_search.template.jsonl").exists():
         (folder / "gold.jsonl").write_text((plan / "gold_search.template.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
-        chosen = next((a["evalplan"]["setups"] for a in (config.load_state().get("accounts") or [])
-                       if a.get("evalplan", {}).get("path") and Path(a["evalplan"]["path"]).parent.resolve() == plan.resolve()), None)
+        chosen = next((a[key]["setups"] for a in (config.load_state().get("accounts") or []) for key in ("evalplan", "evalplan_hard")
+                       if a.get(key, {}).get("path") and Path(a[key]["path"]).parent.resolve() == plan.resolve()), None)
         if chosen and chosen.get("track") == "search":  # the tiers the eval plan proposed for this use case
             setups = [f"parallel:{t}" for t in chosen["tiers"]] + ["exa", "tavily"]
     elif not (folder / "gold.jsonl").exists():
@@ -66,6 +66,7 @@ def init(plan_dir: str | None, name: str | None) -> Path:
             "track": "search",
             "setups": setups,                 # every setup gets the same questions and settings
             "results_per_query": 5,           # same result count for every vendor
+            "queries": "question_only",       # every vendor gets only the question text
             "repeats": 3,                     # Parallel's eval guide: at least 3
             "grading": "answer appears in a returned excerpt (recall@k); alternatives allowed as a list",
         }, sort_keys=False), encoding="utf-8")
@@ -75,9 +76,25 @@ def init(plan_dir: str | None, name: str | None) -> Path:
 
 
 # ---------------------------------------------------------------- lock
+def leaks(rows: list[dict]) -> list[str]:
+    """Question ids whose search queries contain the answer: a query like that finds the answer by itself."""
+    from .scorecard.run import _norm
+    out = []
+    for r in rows:
+        answers = r["answer"] if isinstance(r["answer"], list) else [r["answer"]]
+        if any(_norm(a) and _norm(a) in _norm(q) for a in answers for q in r.get("search_queries") or []):
+            out.append(r["id"])
+    return out
+
+
 def lock(folder: Path) -> dict:
     from .scorecard.run import read_gold
     rows = read_gold(folder / "gold.jsonl")  # stops if no row has an answer
+    settings = yaml.safe_load((folder / "harness.yaml").read_text(encoding="utf-8"))
+    leaked = leaks(rows)
+    if leaked and settings.get("queries") != "question_only":
+        raise SystemExit(f"Stopped: the search queries for {', '.join(leaked)} contain the answer. "
+                         "Set `queries: question_only` in harness.yaml, or rewrite those queries.")
     fp = fingerprint(folder)
     rec = {k: v for k, v in fp.items() if k != "settings"} | {
         "gold_rows_answered": len(rows), "locked_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
@@ -137,7 +154,8 @@ def run(client, folder: Path) -> Path:
         raise SystemExit(f"Unknown setup {bad}. Choose from: {', '.join(sorted(known))}")
     modes = [x.split(":", 1)[1] for x in s["setups"] if x.startswith("parallel:")]
     others = [x for x in s["setups"] if not x.startswith("parallel:")]
-    rows = sc.search(client, modes, others, s["repeats"], k=s["results_per_query"], gold=gold)
+    rows = sc.search(client, modes, others, s["repeats"], k=s["results_per_query"], gold=gold,
+                     question_only=s.get("queries") == "question_only")
     ran = {r["config"] for r in rows}
     missing = [x for x in s["setups"] if x not in ran]
     pq = per_question(rows)

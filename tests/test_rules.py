@@ -121,3 +121,30 @@ def test_head_to_head_counts_every_loss():
     assert [x["id"] for x in h["wins"]] == ["q1"]
     assert [x["id"] for x in h["losses"]] == ["q2"] and h["losses"][0]["other_setup"] == "exa"
     assert [x["id"] for x in h["ties"]] == ["q3"]
+
+
+def test_lock_refuses_queries_that_contain_the_answer(tmp_path):
+    import pytest
+    import yaml
+    from pgtm import kit
+    (tmp_path / "gold.jsonl").write_text(json.dumps({"id": "q1", "problem": "Docket for X v. Y?", "answer": ["24-1068"],
+                                                     "search_queries": ["X v Y 24-1068"]}) + "\n")
+    (tmp_path / "harness.yaml").write_text(yaml.safe_dump({"name": "t", "setups": ["parallel:fast"]}))
+    assert kit.leaks([json.loads((tmp_path / "gold.jsonl").read_text())]) == ["q1"]
+    with pytest.raises(SystemExit, match="contain the answer"):
+        kit.lock(tmp_path)
+    (tmp_path / "harness.yaml").write_text(yaml.safe_dump({"name": "t", "setups": ["parallel:fast"], "queries": "question_only"}))
+    assert kit.lock(tmp_path)["gold_rows_answered"] == 1
+
+
+def test_search_answers_match_whole_words_only():
+    assert not sc.found("7%", "In 2017 the program grew.")          # "7" inside "2017" is not a hit
+    assert sc.found(["7%", "7 percent"], "grew by 7 percent a year")
+    assert not sc.found(["7%", "7 percent"], "see 29 CFR 7 for details")  # bare number ignored when a worded form exists
+    assert sc.found("24-1068", "Docket No. 24–1068 decided")         # punctuation still normalised
+    assert sc.found(["500"], "at least 500 consumers")               # bare number used when it is the only answer
+
+
+def test_percent_sign_matches_the_word_percent():
+    assert sc.found(["7%", "7 percent"], "the average annual growth rate was 7%.")
+    assert sc.found(["14 percent"], "acute dietary risk was 14% of the aPAD")

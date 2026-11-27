@@ -74,7 +74,7 @@ PLAN_SCHEMA = {
                     "question": {"type": "string", "description": "The question, as the buyer's agent would ask it."},
                     "tests": {"type": "string", "description": "What part of the workflow this question tests."},
                     "needs_recent_data": {"type": "boolean", "description": "True if the answer changed or appeared in the last 6 months."},
-                    "search_queries": {"type": "string", "description": "Two keyword queries of 3-6 words, separated by ' | '."},
+                    "search_queries": {"type": "string", "description": "Two keyword queries of 3-6 words, separated by ' | '. Never include the answer (no docket numbers, dates or figures you expect to find)."},
                 },
                 "required": ["question", "tests", "needs_recent_data", "search_queries"],
                 "additionalProperties": False,
@@ -94,6 +94,32 @@ PLAN_SCHEMA = {
     "required": ["use_case", "eval_question", "decision_criteria", "gold_questions", "risks", "pre_go_questions"],
     "additionalProperties": False,
 }
+
+# Harder questions, for when a first gold set hits the ceiling (every strong vendor scores ~100%).
+HARD_RULES = (
+    " HARD MODE: an earlier set of direct lookups (the document's name and the answer both in one page header) "
+    "scored 100% for every strong vendor, so it could not tell them apart. Make each question harder in exactly one "
+    "of these ways, three questions per way: "
+    "(a) DESCRIBE, don't name: identify the document by court or agency, month and subject instead of its title or "
+    "case name, so the search must first work out which document it is; "
+    "(b) BURIED: ask for a fact from deep in the body of a long document (a vote count, a footnote, a figure on an inner "
+    "page, the authority it relies on), never its title, header, caption or summary; "
+    "(c) TWO HOPS: the answer sits in a second document that the first one cites or leads to; "
+    "(d) MULTI-SOURCE: the fact appears only in a primary source (opinion PDF, docket, Federal Register), not in news coverage. "
+    "Keep everything else: one fact, an answer of at most 6 words, checkable by hand on free public pages (no Westlaw "
+    "or Lexis), and exactly 6 recent and 6 stable. The question text must never contain the answer. "
+    "Start each question's 'tests' field with the letter of its way, e.g. '(b) buried: ...'."
+)
+
+
+def _schema(hard: bool) -> dict:
+    if not hard:
+        return PLAN_SCHEMA
+    import copy
+    sc = copy.deepcopy(PLAN_SCHEMA)
+    sc["properties"]["gold_questions"]["description"] += HARD_RULES
+    return sc
+
 
 # Parallel's guide "How to Eval Parallel Search", reduced to rules the buyer can check.
 HARNESS_RULES = [
@@ -163,7 +189,7 @@ def setups(acct: dict) -> dict:
             "baseline": baseline, "harness_competitors": runnable}
 
 
-def _one(client, acct: dict, processor: str) -> dict:
+def _one(client, acct: dict, processor: str, hard: bool = False) -> dict:
     f = acct.get("fields", {})
     br = acct.get("brief") or {}
     run = client.task_run.create(
@@ -179,13 +205,13 @@ def _one(client, acct: dict, processor: str) -> dict:
                     "for the workflow above. Base it on the company's own product, docs and public statements.",
         },
         processor=processor,
-        task_spec={"output_schema": {"type": "json", "json_schema": PLAN_SCHEMA}},
+        task_spec={"output_schema": {"type": "json", "json_schema": _schema(hard)}},
         metadata={"account": acct["name"][:100], "kind": "evalplan"},
     )
     res = as_dict(client.task_run.result(run.run_id, api_timeout=900))
     c = res["output"]["content"]
     return {
-        "run_id": run.run_id, "processor": processor, "created": date.today().isoformat(),
+        "run_id": run.run_id, "processor": processor, "created": date.today().isoformat(), "hard": hard,
         "use_case": c.get("use_case", ""), "eval_question": c.get("eval_question", ""),
         "decision_criteria": _weights(c.get("decision_criteria")),
         "gold_questions": c.get("gold_questions") or [],
@@ -248,7 +274,8 @@ def to_markdown(acct: dict, plan: dict) -> str:
     return "\n".join(L)
 
 
-def write_plans(client, account: str | None = None, top_n: int | None = None) -> int:
+def write_plans(client, account: str | None = None, top_n: int | None = None, hard: bool = False) -> int:
+    """hard=True writes to <slug>-hard/ and leaves the first plan untouched."""
     cfg, state = config.icp().get("evalplan", {}), config.load_state()
     accts = state.get("accounts") or []
     if not accts:
@@ -260,14 +287,14 @@ def write_plans(client, account: str | None = None, top_n: int | None = None) ->
     else:
         chosen = accts[: top_n or cfg.get("top_n", 5)]
     with ThreadPoolExecutor(max_workers=5) as pool:
-        plans = list(pool.map(lambda a: _one(client, a, cfg.get("processor", "core")), chosen))
+        plans = list(pool.map(lambda a: _one(client, a, cfg.get("processor", "core"), hard), chosen))
     root = config.OUT_DIR / "evalplans"
     for a, p in zip(chosen, plans):
-        d = root / slug(a["name"])
+        d = root / (slug(a["name"]) + ("-hard" if hard else ""))
         d.mkdir(parents=True, exist_ok=True)
         (d / "eval_plan.md").write_text(to_markdown(a, p), encoding="utf-8")
         (d / "gold_search.template.jsonl").write_text(gold_template(a, p), encoding="utf-8")
-        a["evalplan"] = {**p, "path": str(d / "eval_plan.md")}
+        a["evalplan_hard" if hard else "evalplan"] = {**p, "path": str(d / "eval_plan.md")}
         qs = p["gold_questions"]
         recent = sum(bool(q.get("needs_recent_data")) for q in qs)
         print(f"  eval plan {p['run_id']} -> {a['name']}: {len(qs)} questions ({recent} recent, {len(qs) - recent} stable) -> {d / 'eval_plan.md'}")
