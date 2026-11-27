@@ -129,6 +129,15 @@ pgtm kit run out/kits/legora-ab                # stops if anything changed since
   Parallel setup against the best other vendor, **listing every question where Parallel is behind**.
 - Setups without an API key, and competitors in demo mode, are listed as "not run" rather than
   silently dropped.
+- **No hints:** with `queries: question_only` (the default), every vendor gets only the question
+  text. `lock` stops if any written search query contains the answer, which would make the
+  answer easy to find.
+- **Grading:** an answer must appear as whole words ("7" doesn't match "2017"), "%" reads as
+  "percent", and a bare number is ignored when the buyer also gave a worded form.
+- **Too easy?** If every strong vendor scores about 100%, the test can't tell them apart. Run
+  `pgtm evalplan --account <name> --hard` to write harder questions in four types: described
+  rather than named, buried deep in a long document, two hops, and primary source only. The
+  questions go to `out/evalplans/<slug>-hard/`.
 
 ## Eval regression gate
 

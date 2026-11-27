@@ -32,6 +32,18 @@ def _norm(s) -> str:
     return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
 
 
+def found(answers, text: str) -> bool:
+    """Does any acceptable answer appear in the text as whole words? ("7" must not match "2017".)
+    A bare number like "7" or "500" is skipped when the buyer also gave a worded form ("7 percent"),
+    because a bare number turns up in almost any long page by chance."""
+    answers = answers if isinstance(answers, list) else [answers]
+    pct = lambda x: _norm(str(x).replace("%", " percent "))  # "7%" and "7 percent" are the same answer
+    norm = [pct(a) for a in answers if pct(a)]
+    worded = [a for a in norm if not a.replace(" ", "").isdigit()]
+    t = f" {pct(text)} "
+    return any(f" {a} " in t for a in (worded or norm))
+
+
 def _match(got, want) -> bool:
     """`want` may be a list of acceptable answers (e.g. a company with two listed HQs): any one counts."""
     if isinstance(want, list):
@@ -153,7 +165,9 @@ def _tavily(q: str, k: int) -> list[str]:
 COMPETITORS = {"exa": (_exa, "EXA_API_KEY", "exa_search"), "tavily": (_tavily, "TAVILY_API_KEY", "tavily_advanced")}
 
 
-def search(client, modes: list[str], competitors: list[str], repeats: int, k: int = 5, gold: list[dict] | None = None) -> list[dict]:
+def search(client, modes: list[str], competitors: list[str], repeats: int, k: int = 5, gold: list[dict] | None = None,
+           question_only: bool = False) -> list[dict]:
+    """question_only: every setup gets just the question text (no hand-written queries), so no vendor gets extra hints."""
     gold = gold if gold is not None else _load("gold_search.jsonl")
     prices = config.pricing()
     configs = [(f"parallel:{m}", m) for m in modes]
@@ -173,7 +187,7 @@ def search(client, modes: list[str], competitors: list[str], repeats: int, k: in
                     if getattr(client, "is_demo", False):
                         client._demo_answer = row["answer"][0] if isinstance(row["answer"], list) else row["answer"]  # demo only: lets the fake index "contain" the answer
                     fn = lambda: [" ".join(r.excerpts) for r in client.search(
-                        objective=row["problem"], search_queries=row.get("search_queries") or [row["problem"][:200]],
+                        objective=row["problem"], search_queries=([row["problem"][:200]] if question_only else row.get("search_queries") or [row["problem"][:200]]),
                         mode=mode, advanced_settings={"max_results": k}).results]
                     key = f"search:{mode}"
                 else:
@@ -191,8 +205,7 @@ def search(client, modes: list[str], competitors: list[str], repeats: int, k: in
                     results = list(pool.map(one, gold))
             hits = 0
             for row, texts, dt, err in results:
-                answers = row["answer"] if isinstance(row["answer"], list) else [row["answer"]]
-                hit = any(_norm(a) and _norm(a) in _norm(t) for a in answers for t in texts)
+                hit = any(found(row["answer"], t) for t in texts)
                 hits += hit
                 lats.append(dt)
                 cells.append({"id": row["id"], "hit": hit, "error": err, "rep": rep})
