@@ -1,0 +1,257 @@
+# Financial-services demo workspace: `pgtm --workspace finserv ...` reads this file and writes to out/finserv/.
+# AI-driven companies in financial services (AI-native fintechs and incumbents deploying AI agents or agentic
+# search), US-headquartered or with significant US revenue. 100 matches.
+# exa: settings for the Exa mirror run (`pgtm --workspace finserv exa`), matched to Parallel's list prices.
+findall:
+  objective: FindAll AI-driven companies in financial services, of any size, age or funding stage, headquartered
+    in the United States or earning a significant share of their revenue from US customers. Include both (a) AI-native
+    fintech companies whose AI agents or LLM-powered products are sold to {industry}, and (b) established financial
+    institutions (banks, broker-dealers, trading firms, hedge funds, asset and wealth managers, insurers, payments
+    and card networks, exchanges and data providers) that have publicly built or deployed AI agents, LLM assistants,
+    agentic search or AI research tools in their products or operations. Return each company's own official website,
+    never a Crunchbase, LinkedIn, PitchBook or news page.
+  objective_any: FindAll AI-driven companies in financial services, of any size, age or funding stage, headquartered
+    in the United States or earning a significant share of their revenue from US customers. Include both (a) AI-native
+    fintech companies whose AI agents or LLM-powered products are sold in financial services, and (b) established
+    financial institutions (banks, broker-dealers, trading firms, hedge funds, asset and wealth managers, insurers,
+    payments and card networks, exchanges and data providers) that have publicly built or deployed AI agents, LLM
+    assistants, agentic search or AI research tools in their products or operations. Return each company's own official
+    website, never a Crunchbase, LinkedIn, PitchBook or news page.
+  entity_type: companies
+  generator: core
+  match_limit: 100
+  match_conditions:
+  - name: ai_driven
+    description: 'AI is central to the company: either it is AI-native (its core product is an AI agent or LLM-powered
+      workflow its customers use), or it is an established financial firm that has publicly deployed or is building
+      AI agents, LLM assistants, agentic search or AI research tools, shown by a named AI platform or product, a
+      press release, an engineering blog, or open AI/agent engineering roles. Generic marketing mentions of AI do
+      not count.'
+  - name: us_presence
+    description: 'The company is headquartered in the United States, or earns a significant share of its revenue
+      in the US: for example a US entity and office, named US bank, lender, fintech or enterprise customers, or
+      a US-licensed product.'
+  - name: not_a_model_lab_or_search_vendor
+    description: The company is not a foundation-model lab (e.g. OpenAI, Anthropic, Google DeepMind, Mistral, Cohere,
+      xAI) and does not sell a web search, crawling or answer-engine API or consumer search product (e.g. Perplexity,
+      You.com, Exa, Tavily, Brave, SerpAPI, Firecrawl).
+  exclude_list:
+  - name: Parallel Web Systems
+    url: https://parallel.ai
+  - name: Clay
+    url: https://www.clay.com
+  - name: Harvey
+    url: https://www.harvey.ai
+  - name: GC AI
+    url: https://gc.ai
+  - name: Notion
+    url: https://www.notion.so
+  - name: Opendoor
+    url: https://www.opendoor.com
+  - name: Perplexity
+    url: https://www.perplexity.ai
+  - name: You.com
+    url: https://you.com
+  - name: Exa
+    url: https://exa.ai
+  - name: Tavily
+    url: https://www.tavily.com
+  - name: Brave
+    url: https://brave.com
+  - name: SerpAPI
+    url: https://serpapi.com
+  - name: Firecrawl
+    url: https://www.firecrawl.dev
+  - name: Anthropic
+    url: https://www.anthropic.com
+  - name: OpenAI
+    url: https://openai.com
+  - name: Google DeepMind
+    url: https://deepmind.google
+  - name: Mistral AI
+    url: https://mistral.ai
+  - name: Cohere
+    url: https://cohere.com
+  - name: xAI
+    url: https://x.ai
+  - name: Hugging Face
+    url: https://huggingface.co
+  - name: Casetext
+    url: https://casetext.com
+  - name: Evisort
+    url: https://www.evisort.com
+  - name: Lexion
+    url: https://www.lexion.ai
+  - name: Augmedix
+    url: https://www.augmedix.com
+targeting:
+  industries:
+  - financial_services
+  include_horizontal: false
+  industry_options:
+    financial_services: 'financial services: banks, credit unions, lenders, broker-dealers, trading firms, hedge
+      funds, asset and wealth managers, investment research, insurers, payments and card networks, exchanges and
+      market data, and corporate finance and accounting teams (close, AP/AR, treasury, FP&A, audit, tax, fraud and
+      financial compliance); a company that is itself one of these financial institutions qualifies'
+  seed_accounts: {}
+enrichment:
+  processor: core
+  max_wait_s: 1200
+  fields:
+    official_website:
+      description: The company's own official website homepage, on its own domain (e.g. https://www.example.com).
+        Never a Crunchbase, LinkedIn, PitchBook, Tracxn, CB Insights, Wikipedia, news, job-board or app-store URL.
+        Return 'Not Found' if the official site cannot be confirmed.
+    agent_product:
+      description: 'One sentence: the AI agent or AI product the company sells or has deployed, and who uses it.'
+    company_type:
+      description: 'Return exactly one of: ai_native_fintech (a company built around an AI product for financial
+        services), incumbent_financial_institution (an established bank, trading firm, asset manager, insurer, payments
+        or market-data company adopting AI), other.'
+    ai_initiative:
+      description: One sentence on the company's most notable AI agent, LLM or agentic search initiative, with its
+        name and date (e.g. 'Launched X, an LLM research assistant for advisors, 2025-03'). 'Not Found' if none.
+    fintech_segment:
+      description: 'Fintech segment the product mainly serves. Return exactly one of: payments, banking_infra, lending_credit,
+        wealth_investing, capital_markets_research, accounting_finops, treasury_cfo, fraud_compliance, insurance,
+        other.'
+    hq_location:
+      description: Headquarters as 'City, State/Region, Country'. 'Not Found' if unavailable.
+    us_revenue_evidence:
+      description: One sentence of evidence that the company is US-headquartered or earns significant US revenue
+        (US office, named US customers, US licences). 'Not Found' if none.
+    web_data_use_case:
+      description: 'Where live web data fits in the product. Return exactly one of: search_grounding, enrichment,
+        deep_research, monitoring, entity_discovery, other, unknown.'
+    current_web_provider:
+      description: Web search or retrieval provider the company publicly references (for example Exa, Tavily, Bing,
+        SerpAPI, Brave, Perplexity API, or an in-house crawler). Return 'Not Found' if there is no public reference.
+    latest_funding:
+      description: Most recent funding round as 'Stage | Amount | YYYY-MM | Lead investor'. Return 'Not Found' if
+        unavailable.
+    ai_eng_hiring:
+      description: Count or examples of currently open AI, ML, search or agent engineering roles on the company's
+        careers page. Return 'Not Found' if none are listed.
+    employee_count_estimate:
+      description: Approximate employee count as a number range, e.g. '50-200'.
+    technical_buyer_name:
+      description: Full name of the person most likely to buy a web search or research API for the product (e.g.
+        Head of AI, VP Engineering, CTO), from the company website, press or a public professional profile. Return
+        'Not Found' if it cannot be verified.
+    technical_buyer_title:
+      description: Current job title of that person at the company.
+    technical_buyer_profile_url:
+      description: URL of that person's public professional profile or company team page. 'Not Found' if none.
+    backup_contact_name:
+      description: Full name of a second relevant leader (a different person from the technical buyer), such as
+        the CTO, a founder or the head of the agent or search team. 'Not Found' if none.
+    backup_contact_title:
+      description: Current job title of the backup contact.
+    backup_contact_profile_url:
+      description: URL of the backup contact's public professional profile or team page. 'Not Found' if none.
+scoring:
+  confidence_factor:
+    high: 1.0
+    medium: 0.7
+    low: 0.4
+    missing: 0.6
+  points:
+    web_data_use_case: 25
+    current_web_provider: 20
+    latest_funding: 15
+    ai_eng_hiring: 10
+    agent_product: 15
+  funding_window_months: 12
+  core_use_cases:
+  - search_grounding
+  - enrichment
+  - deep_research
+  - monitoring
+  - entity_discovery
+  competitors:
+  - exa
+  - tavily
+  - serpapi
+  - bing
+  - brave
+  - perplexity
+  - you.com
+  - firecrawl
+  signal_bonus_per_event: 5
+  signal_bonus_cap: 15
+  tiers:
+    A: 70
+    B: 50
+verify:
+  top_n: 10
+  search_mode: advanced
+  max_results: 8
+  extract_top: 3
+monitors:
+  top_n: 50
+  frequency: 1d
+  processor: lite
+  include_backfill: true
+  query_template: '{name} ({url}): fundraising and investment news, product and AI agent launches, executive hires,
+    departures and role changes, notable new team members (e.g. heads of AI, engineering or GTM leaders), partnerships,
+    and hiring for AI, search or agent engineers'
+  webhook_url: null
+alerts:
+  priority_signals:
+  - funding
+  - leadership_change
+  - new_team_member
+  - product_launch
+  - competitor_mention
+  include_signals:
+  - funding
+  - leadership_change
+  - new_team_member
+  - product_launch
+  - competitor_mention
+  - hiring
+  - partnership
+  - other
+  refresh_fields:
+    leadership_change:
+    - technical_buyer_name
+    - technical_buyer_title
+    - technical_buyer_profile_url
+    - backup_contact_name
+    - backup_contact_title
+    - backup_contact_profile_url
+    new_team_member:
+    - technical_buyer_name
+    - technical_buyer_title
+    - technical_buyer_profile_url
+    - backup_contact_name
+    - backup_contact_title
+    - backup_contact_profile_url
+    funding:
+    - latest_funding
+    - funding_stage
+    - employee_count_estimate
+    product_launch:
+    - agent_product
+    - web_data_use_case
+    hiring:
+    - ai_eng_hiring
+  refresh_processor: core
+  min_tier: C
+  max_event_age_days: 30
+  post_when_empty: false
+briefs:
+  top_n: 10
+  processor: core
+evalplan:
+  top_n: 1
+  processor: core
+deep_research:
+  top_n: 3
+  processor: pro
+exa:
+  count: 100
+  deep_research_effort: medium
+  brief_effort: low
+  monitor_period: 1d
+  monitor_webhook: https://httpbin.org/status/200

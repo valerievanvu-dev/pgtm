@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> None:
 def _main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="pgtm", description=__doc__)
     p.add_argument("--demo", action="store_true", help="run offline on synthetic data (no API key, no cost)")
+    p.add_argument("--workspace", help="named workspace: reads config/icp.<name>.yaml, writes out/<name>/ (e.g. fintech)")
     sub = p.add_subparsers(dest="cmd", required=True)
     def targeting(sp):
         sp.add_argument("--industry", help="comma list of industry keys from config/icp.yaml, e.g. legal,insurance; omit or \"all\" for every industry plus a horizontal run")
@@ -59,11 +60,30 @@ def _main(argv: list[str] | None = None) -> None:
     kt.add_argument("folder", nargs="?", help="kit folder (lock, run), e.g. out/kits/legora-ab")
     kt.add_argument("--plan", help="init: eval plan folder, e.g. out/evalplans/legora-ab")
     kt.add_argument("--name", help="init: kit name (default: the plan's folder name)")
+    od = sub.add_parser("outreach", help="Task API: draft a first email to the buyer at each top account (drafts only, never sent)")
+    od.add_argument("--top", type=int, default=25)
+    ap = sub.add_parser("app", help="write the demo app (out/<workspace>/app/): Parallel and Exa side by side")
+    ap.add_argument("--share", action="store_true", help="mask every email, for a copy that leaves this machine")
+    ex = sub.add_parser("exa", help="the same pipeline on Exa (Websets, Agent, Monitors) for a head-to-head")
+    ex.add_argument("stage", nargs="?", default="all", choices=["all", "list", "brief", "research", "signals"])
     a = p.parse_args(argv)
+    from . import config as _cfg
+    _cfg.use_workspace(a.workspace)
     if a.cmd == "kit" and a.action in ("init", "lock"):  # no API calls, so no client needed
         from . import config, kit
         config.use_demo(a.demo)
         kit.main(None, a)
+        return
+    if a.cmd == "app":
+        from . import app, config
+        config.use_demo(a.demo)
+        app.build(share=a.share)
+        return
+    if a.cmd == "exa":
+        from . import config, exa_engine
+        config.use_demo(a.demo)
+        print("Mode: LIVE (Exa API, " + str(config.OUT_DIR) + ")")
+        exa_engine.run(a.stage)
         return
     if a.cmd == "gate":  # picks its own client per tier
         from . import gate
@@ -98,6 +118,9 @@ def _main(argv: list[str] | None = None) -> None:
     if a.cmd == "kit":
         from . import kit
         kit.main(client, a)
+    if a.cmd == "outreach":
+        from . import outreach
+        print("Outreach drafts (Task API)"); outreach.draft(client, top_n=a.top)
     if a.cmd == "evalplan":
         print("Eval plans (Task API)"); evalplan.write_plans(client, account=a.account, top_n=a.top, hard=a.hard)
     if a.cmd in ("run", "report"):
