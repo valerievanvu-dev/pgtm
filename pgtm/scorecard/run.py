@@ -83,6 +83,23 @@ def _timed(client, key: str, fn):
     return out, dt
 
 
+def _retryable(ex: Exception) -> bool:
+    """Rate limits and server errors are the harness's problem, not a wrong answer: retry them."""
+    code = getattr(getattr(ex, "response", None), "status_code", None) or getattr(ex, "status_code", None)
+    return code == 429 or (isinstance(code, int) and code >= 500) or "429" in str(ex) or "Too Many Requests" in str(ex)
+
+
+def _with_retry(client, key: str, fn, tries: int = 6):
+    """Run fn, retrying rate limits with backoff. Latency is the successful attempt only, not the waiting."""
+    for i in range(tries):
+        try:
+            return _timed(client, key, fn)
+        except Exception as ex:
+            if i == tries - 1 or not _retryable(ex):
+                raise
+            time.sleep(min(30, 2 ** i))
+
+
 def _pct(xs: list[float], q: float) -> float:
     if not xs:
         return 0.0
@@ -146,27 +163,35 @@ def enrichment(client, processors: list[str], repeats: int, gold: list[dict] | N
 
 
 # ---------------------------------------------------------------- Track B
-def _exa(q: str, k: int) -> list[str]:
+def _exa(q: str, k: int, opts: dict | None = None) -> list[str]:
+    """contents 'highlights' (default): the passages that match the question, like Parallel's excerpts and
+    Tavily's content. 'text': the start of each page, which misses facts deep inside long documents."""
     import httpx
+    opts = opts or {}
+    contents = ({"text": {"maxCharacters": int(opts.get("max_characters", 3000))}} if opts.get("contents") == "text"
+                else {"highlights": {"query": q, "numSentences": int(opts.get("sentences", 6)), "highlightsPerUrl": int(opts.get("per_url", 4))}})
     r = httpx.post("https://api.exa.ai/search", timeout=60, headers={"x-api-key": os.environ["EXA_API_KEY"]},
-                   json={"query": q, "numResults": k, "contents": {"text": {"maxCharacters": 3000}}})
+                   json={"query": q, "numResults": k, "contents": contents})
     r.raise_for_status()
-    return [(x.get("title") or "") + " " + (x.get("text") or "") for x in r.json().get("results", [])]
+    return [(x.get("title") or "") + " " + (x.get("text") or " ".join(x.get("highlights") or [])) for x in r.json().get("results", [])]
 
 
-def _tavily(q: str, k: int) -> list[str]:
+def _tavily(q: str, k: int, opts: dict | None = None) -> list[str]:
     import httpx
+    opts = opts or {}
     r = httpx.post("https://api.tavily.com/search", timeout=60, headers={"Authorization": f"Bearer {os.environ['TAVILY_API_KEY']}"},
-                   json={"query": q, "max_results": k, "search_depth": "advanced"})
+                   json={"query": q, "max_results": k, "search_depth": opts.get("search_depth", "advanced")})
     r.raise_for_status()
     return [(x.get("title") or "") + " " + (x.get("content") or "") for x in r.json().get("results", [])]
 
 
 COMPETITORS = {"exa": (_exa, "EXA_API_KEY", "exa_search"), "tavily": (_tavily, "TAVILY_API_KEY", "tavily_advanced")}
+# Requests in flight at once, per vendor. Exa's default rate limit rejected half the calls at 8.
+CONCURRENCY = {"exa": 2, "tavily": 4}
 
 
 def search(client, modes: list[str], competitors: list[str], repeats: int, k: int = 5, gold: list[dict] | None = None,
-           question_only: bool = False) -> list[dict]:
+           question_only: bool = False, vendor_settings: dict | None = None) -> list[dict]:
     """question_only: every setup gets just the question text (no hand-written queries), so no vendor gets extra hints."""
     gold = gold if gold is not None else _load("gold_search.jsonl")
     prices = config.pricing()
@@ -191,9 +216,9 @@ def search(client, modes: list[str], competitors: list[str], repeats: int, k: in
                         mode=mode, advanced_settings={"max_results": k}).results]
                     key = f"search:{mode}"
                 else:
-                    fn, key = (lambda: COMPETITORS[name][0](row["problem"], k)), name
+                    fn, key = (lambda: COMPETITORS[name][0](row["problem"], k, (vendor_settings or {}).get(name))), name
                 try:
-                    texts, dt = _timed(client, key, fn)
+                    texts, dt = _with_retry(client, key, fn)
                 except Exception as ex:
                     return row, [], 0.0, str(ex)
                 return row, texts, dt, None
@@ -201,19 +226,20 @@ def search(client, modes: list[str], competitors: list[str], repeats: int, k: in
             if getattr(client, "is_demo", False):
                 results = [one(r) for r in gold]
             else:
-                with ThreadPoolExecutor(max_workers=8) as pool:
+                with ThreadPoolExecutor(max_workers=CONCURRENCY.get(name, 8)) as pool:
                     results = list(pool.map(one, gold))
             hits = 0
             for row, texts, dt, err in results:
                 hit = any(found(row["answer"], t) for t in texts)
                 hits += hit
                 lats.append(dt)
-                cells.append({"id": row["id"], "hit": hit, "error": err, "rep": rep})
+                cells.append({"id": row["id"], "hit": hit, "error": err, "rep": rep, "chars": sum(len(t) for t in texts)})
             recalls.append(hits / len(gold))
         cost = prices["parallel"]["search"].get(mode) if mode else prices["competitors"].get(COMPETITORS[name][2])
         out.append({"config": name, "accuracy": st.mean(recalls), "accuracy_sd": st.pstdev(recalls) if len(recalls) > 1 else 0.0,
                     "error_rate": sum(1 for c in cells if c["error"]) / len(cells),
-                    "p50_s": _pct(lats, .5), "p95_s": _pct(lats, .95), "cost_per_1k": cost, "cells": cells})
+                    "p50_s": _pct(lats, .5), "p95_s": _pct(lats, .95), "cost_per_1k": cost, "cells": cells,
+                    "chars_p50": _pct([c["chars"] for c in cells if not c["error"]], .5)})
         print(f"  {name:<18} recall@{k} {out[-1]['accuracy']:.0%}  p50 {out[-1]['p50_s']:.2f}s")
     return out
 

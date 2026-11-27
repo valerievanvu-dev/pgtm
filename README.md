@@ -132,6 +132,11 @@ pgtm kit run out/kits/legora-ab                # stops if anything changed since
 - **No hints:** with `queries: question_only` (the default), every vendor gets only the question
   text. `lock` stops if any written search query contains the answer, which would make the
   answer easy to find.
+- **Fair calls:** each vendor is called the way it returns passages that match the question (Exa
+  `highlights`, Tavily `advanced`), and these `vendor_settings` are part of the lock. Rate limits
+  are retried with a wait and a cap on requests per vendor. If any setup's failed calls go above
+  `max_error_rate` (5%), the report says **Invalid run** and the command fails, because failed
+  calls count as misses. The report also shows how much text each vendor returns.
 - **Grading:** an answer must appear as whole words ("7" doesn't match "2017"), "%" reads as
   "percent", and a bare number is ignored when the buyer also gave a worded form.
 - **Too easy?** If every strong vendor scores about 100%, the test can't tell them apart. Run

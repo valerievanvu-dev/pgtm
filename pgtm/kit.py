@@ -68,6 +68,11 @@ def init(plan_dir: str | None, name: str | None) -> Path:
             "results_per_query": 5,           # same result count for every vendor
             "queries": "question_only",       # every vendor gets only the question text
             "repeats": 3,                     # Parallel's eval guide: at least 3
+            "vendor_settings": {              # each vendor called the way it returns passages that match the question
+                "exa": {"contents": "highlights"},
+                "tavily": {"search_depth": "advanced"},
+            },
+            "max_error_rate": 0.05,           # above this for any setup, the run is invalid: errors are not wrong answers
             "grading": "answer appears in a returned excerpt (recall@k); alternatives allowed as a list",
         }, sort_keys=False), encoding="utf-8")
     print(f"Kit created: {folder}\n  1. Write an answer for every question in gold.jsonl (you, not the vendor).\n"
@@ -155,17 +160,22 @@ def run(client, folder: Path) -> Path:
     modes = [x.split(":", 1)[1] for x in s["setups"] if x.startswith("parallel:")]
     others = [x for x in s["setups"] if not x.startswith("parallel:")]
     rows = sc.search(client, modes, others, s["repeats"], k=s["results_per_query"], gold=gold,
-                     question_only=s.get("queries") == "question_only")
+                     question_only=s.get("queries") == "question_only", vendor_settings=s.get("vendor_settings"))
+    limit = s.get("max_error_rate", 0.05)
+    invalid = {r["config"]: r["error_rate"] for r in rows if r["error_rate"] > limit}
     ran = {r["config"] for r in rows}
     missing = [x for x in s["setups"] if x not in ran]
     pq = per_question(rows)
     h2h = head_to_head(pq)
     res = {"lock": {k: v for k, v in locked.items() if k != "settings"}, "settings": s, "demo": bool(getattr(client, "is_demo", False)),
-           "not_run": missing, "results": rows, "per_question": pq, "head_to_head": h2h}
+           "not_run": missing, "invalid": invalid, "results": rows, "per_question": pq, "head_to_head": h2h}
     (folder / "results.json").write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
     path = folder / "report.html"
     path.write_text(render(res, {g["id"]: g for g in gold}), encoding="utf-8")
     print(f"Fingerprint {locked['fingerprint']} · report -> {path}")
+    if invalid:
+        raise SystemExit("INVALID RUN: too many failed calls for " + ", ".join(f"{k} ({v:.0%})" for k, v in invalid.items())
+                         + f" (limit {limit:.0%}). Failed calls count as misses, so this comparison is unfair. Fix and rerun.")
     return path
 
 
@@ -182,12 +192,16 @@ def render(res: dict, gold: dict[str, dict]) -> str:
                  'Every setup got the same questions and the same number of results.</p>'
                  f'<div class="meta">fingerprint <b>{e(lk["fingerprint"])}</b> · locked {e(lk["locked_at"])} · '
                  f'{lk["gold_rows_answered"]} questions · {s["repeats"]} repeats · {s["results_per_query"]} results per query</div>')
+    if res.get("invalid"):
+        parts.append('<div class="demo"><b>Invalid run.</b> Too many failed calls for '
+                     + e(", ".join(f"{k} ({v:.0%})" for k, v in res["invalid"].items()))
+                     + '. Failed calls count as misses, so the comparison below is unfair to that vendor. Do not use it.</div>')
     if res["not_run"]:
         parts.append(f'<div class="box" style="margin-top:14px"><p><b>Not run:</b> {e(", ".join(res["not_run"]))} '
                      '(no API key, or demo mode). Results below compare only the setups that ran.</p></div>')
     tr = "".join(_search_row(r, r["config"] in front) for r in rows)
     parts.append('<h2>Results</h2><table><thead><tr><th>Setup</th><th>Recall@k</th><th>Error</th><th>Latency p50 / p95</th>'
-                 f'<th>$ per 1K requests</th></tr></thead><tbody>{tr}</tbody></table>'
+                 f'<th>$ per 1K requests</th><th>Text returned (chars, median)</th></tr></thead><tbody>{tr}</tbody></table>'
                  f'<h2 style="font-size:14px">Recall vs cost</h2>{_scatter(rows, "$ per 1,000 requests")}')
     n = len(h["wins"]) + len(h["ties"]) + len(h["losses"])
     if n:
