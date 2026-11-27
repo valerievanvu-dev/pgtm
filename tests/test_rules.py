@@ -148,3 +148,43 @@ def test_search_answers_match_whole_words_only():
 def test_percent_sign_matches_the_word_percent():
     assert sc.found(["7%", "7 percent"], "the average annual growth rate was 7%.")
     assert sc.found(["14 percent"], "acute dietary risk was 14% of the aPAD")
+
+
+def test_rate_limits_are_retried_not_counted_as_misses(monkeypatch):
+    monkeypatch.setattr(sc.time, "sleep", lambda s: None)
+    calls = {"n": 0}
+
+    class RateLimited(Exception):
+        status_code = 429
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise RateLimited("429 Too Many Requests")
+        return ["the answer is 24-1068"]
+
+    texts, _ = sc._with_retry(object(), "exa", flaky)
+    assert calls["n"] == 3 and sc.found("24-1068", texts[0])
+
+
+def test_other_errors_are_not_retried(monkeypatch):
+    import pytest
+    monkeypatch.setattr(sc.time, "sleep", lambda s: None)
+    with pytest.raises(ValueError):
+        sc._with_retry(object(), "exa", lambda: (_ for _ in ()).throw(ValueError("bad request")))
+
+
+def test_run_with_too_many_errors_is_invalid(tmp_path, monkeypatch):
+    import pytest
+    import yaml
+    from pgtm import kit
+    (tmp_path / "gold.jsonl").write_text(json.dumps({"id": "q1", "problem": "Q?", "answer": ["x"]}) + "\n")
+    (tmp_path / "harness.yaml").write_text(yaml.safe_dump({"name": "t", "setups": ["parallel:fast"], "repeats": 1,
+                                                          "results_per_query": 5, "queries": "question_only"}))
+    kit.lock(tmp_path)
+    monkeypatch.setattr(sc, "search", lambda *a, **k: [{"config": "parallel:fast", "accuracy": 0, "accuracy_sd": 0, "error_rate": 0.5,
+                                                          "p50_s": 1, "p95_s": 1, "cost_per_1k": 1, "chars_p50": 0,
+                                                          "cells": [{"id": "q1", "hit": False, "error": "429", "rep": 0, "chars": 0}]}])
+    with pytest.raises(SystemExit, match="INVALID RUN"):
+        kit.run(type("C", (), {"is_demo": False})(), tmp_path)
+    assert "Invalid run" in (tmp_path / "report.html").read_text()

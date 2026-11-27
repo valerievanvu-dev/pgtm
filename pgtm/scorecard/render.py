@@ -81,7 +81,8 @@ def _enrich_row(r: dict, on_front: bool) -> str:
 def _search_row(r: dict, on_front: bool) -> str:
     return (f'<tr><td><b>{e(r["config"])}</b>{FRONTIER if on_front else ""}</td>'
             f'<td class="n">{_pct(r["accuracy"])}</td><td class="n">{_pct(r["error_rate"])}</td>'
-            f'<td class="n">{_lat(r["p50_s"])} / {_lat(r["p95_s"])}</td><td class="n">{_cost(r["cost_per_1k"], "add price")}</td></tr>')
+            f'<td class="n">{_lat(r["p50_s"])} / {_lat(r["p95_s"])}</td><td class="n">{_cost(r["cost_per_1k"], "add price")}</td>'
+            f'<td class="n">{(r.get("chars_p50") or 0) / 1000:.1f}K</td></tr>')
 
 
 def render(res: dict) -> str:
@@ -117,7 +118,7 @@ def render(res: dict) -> str:
         parts.append('<h2>Track B · Search retrieval by mode and provider</h2>'
                      '<p class="sub">Recall@5: share of questions where a returned excerpt contains the gold answer. This grades '
                      'retrieval only. For a final eval, add a fixed LLM answerer and judge, per Parallel\'s guide.</p>'
-                     '<table><thead><tr><th>Config</th><th>Recall@5</th><th>Error</th><th>Latency p50 / p95</th><th>$ per 1K requests</th></tr></thead>'
+                     '<table><thead><tr><th>Config</th><th>Recall@5</th><th>Error</th><th>Latency p50 / p95</th><th>$ per 1K requests</th><th>Text returned (chars, median)</th></tr></thead>'
                      f'<tbody>{tr}</tbody></table><h2 style="font-size:14px">Recall vs cost</h2>{_scatter(rows, "$ per 1,000 requests")}')
     parts.append('<h2>Method</h2><div class="box"><p>Follows Parallel\'s "How to Eval Parallel Search": one variable changed at a time, '
                  'failures and timeouts counted in results, at least three repeats for a real eval, and results read as a Pareto '
