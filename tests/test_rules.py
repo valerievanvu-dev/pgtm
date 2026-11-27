@@ -188,3 +188,23 @@ def test_run_with_too_many_errors_is_invalid(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="INVALID RUN"):
         kit.run(type("C", (), {"is_demo": False})(), tmp_path)
     assert "Invalid run" in (tmp_path / "report.html").read_text()
+
+
+def test_ranges_and_gap_are_honest_about_small_samples():
+    from pgtm import kit
+    # 12 questions: A gets all, B misses one. Too close to call on 12.
+    pq = {f"q{i}": {"parallel:basic": 1.0, "exa": 0.0 if i == 0 else 1.0} for i in range(12)}
+    g = kit.gap(pq, "parallel:basic", "exa")
+    assert round(g["diff"], 3) == round(1 / 12, 3) and g["lo"] == 0 and not g["clear"]
+    lo, hi = kit.ranges(pq)["exa"]
+    assert lo < 11 / 12 <= hi <= 1
+    assert kit.ranges(pq) == kit.ranges(pq)  # fixed seed: same input, same ranges
+    # A large, consistent gap is clear.
+    wide = {f"q{i}": {"parallel:basic": 1.0, "exa": 0.0 if i % 2 else 1.0} for i in range(40)}
+    assert kit.gap(wide, "parallel:basic", "exa")["clear"]
+
+
+def test_cost_per_correct_answer():
+    from pgtm import kit
+    assert kit.cost_per_correct(16, 0.8) == 0.02          # $16 per 1K at 80% -> 2 cents per correct answer
+    assert kit.cost_per_correct(None, 0.9) is None and kit.cost_per_correct(5, 0) is None

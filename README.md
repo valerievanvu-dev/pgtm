@@ -137,6 +137,11 @@ pgtm kit run out/kits/legora-ab                # stops if anything changed since
   are retried with a wait and a cap on requests per vendor. If any setup's failed calls go above
   `max_error_rate` (5%), the report says **Invalid run** and the command fails, because failed
   calls count as misses. The report also shows how much text each vendor returns.
+- **Decision view:** each score comes with a 95% range (bootstrap over questions, fixed seed), and
+  the report says whether the best Parallel setup is clearly ahead of the best other vendor or
+  **too close to call**. It also shows cost per correct answer (list price ÷ share answered) and
+  about how many tokens the buyer's model reads per question. Competitor list prices are in
+  `config/pricing.yaml`, with sources.
 - **Grading:** an answer must appear as whole words ("7" doesn't match "2017"), "%" reads as
   "percent", and a bare number is ignored when the buyer also gave a worded form.
 - **Too easy?** If every strong vendor scores about 100%, the test can't tell them apart. Run

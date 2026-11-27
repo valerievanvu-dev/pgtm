@@ -11,8 +11,10 @@ parallel:
     pro: {fixed: 10000, per_match: 1000}
   monitor: {lite: 3, base: 10}
 
-# Fill these in from each vendor's own pricing page before comparing cost.
+# Pay-as-you-go list prices from each vendor's own page, checked 2026-11-27. Re-check before quoting.
+# Exa: https://exa.ai/docs/admin/pricing  /search auto (the default type) $7 per 1K, highlights for up to 10 results included.
+# Tavily: https://docs.tavily.com/documentation/api-credits  basic 1 credit, advanced 2 credits, $0.008 per credit.
 competitors:
-  exa_search: null
-  tavily_basic: null
-  tavily_advanced: null
+  exa_search: 7
+  tavily_basic: 8
+  tavily_advanced: 16

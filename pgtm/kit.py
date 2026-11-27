@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 from datetime import datetime, timezone
 from html import escape as e
 from pathlib import Path
@@ -148,6 +149,38 @@ def head_to_head(pq: dict[str, dict[str, float]]) -> dict:
     return res
 
 
+def _mean(xs: list[float]) -> float:
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def ranges(pq: dict[str, dict[str, float]], n: int = 2000, seed: int = 0) -> dict[str, tuple[float, float]]:
+    """95% range for each setup's score: resample the questions with replacement (bootstrap).
+    Fixed seed, so the same results always give the same ranges."""
+    rng, qs = random.Random(seed), sorted(pq)
+    setups = sorted({s for by in pq.values() for s in by})
+    draws = {s: [] for s in setups}
+    for _ in range(n):
+        pick = [rng.choice(qs) for _ in qs]
+        for s in setups:
+            draws[s].append(_mean([pq[q].get(s, 0.0) for q in pick]))
+    return {s: (sorted(d)[int(.025 * n)], sorted(d)[int(.975 * n) - 1]) for s, d in draws.items()}
+
+
+def gap(pq: dict[str, dict[str, float]], a: str, b: str, n: int = 2000, seed: int = 0) -> dict:
+    """Is setup a really ahead of setup b? Paired bootstrap over questions: both are scored on the same picks.
+    If the 95% range of the difference includes zero, the gap is too small to call on this many questions."""
+    rng, qs = random.Random(seed), sorted(pq)
+    diff = [pq[q].get(a, 0.0) - pq[q].get(b, 0.0) for q in qs]
+    d = sorted(_mean([rng.choice(diff) for _ in qs]) for _ in range(n))
+    lo, hi = d[int(.025 * n)], d[int(.975 * n) - 1]
+    return {"a": a, "b": b, "diff": _mean(diff), "lo": lo, "hi": hi, "clear": lo > 0 or hi < 0}
+
+
+def cost_per_correct(cost_per_1k: float | None, accuracy: float) -> float | None:
+    """Dollars per correct answer: a cheap search that misses is not cheap."""
+    return None if cost_per_1k is None or accuracy <= 0 else cost_per_1k / 1000 / accuracy
+
+
 def run(client, folder: Path) -> Path:
     from .scorecard import run as sc
     locked = _check_lock(folder)
@@ -167,6 +200,14 @@ def run(client, folder: Path) -> Path:
     missing = [x for x in s["setups"] if x not in ran]
     pq = per_question(rows)
     h2h = head_to_head(pq)
+    rng = ranges(pq)
+    for r in rows:
+        r["range95"] = rng.get(r["config"])
+        r["cost_per_correct"] = cost_per_correct(r.get("cost_per_1k"), r["accuracy"])
+        r["tokens_p50"] = round((r.get("chars_p50") or 0) / 4)  # rough: ~4 characters per token
+    best = lambda pred: max((r for r in rows if pred(r["config"])), key=lambda r: r["accuracy"], default=None)
+    bp, bo = best(lambda c: c.startswith("parallel:")), best(lambda c: not c.startswith("parallel:"))
+    h2h["gap"] = gap(pq, bp["config"], bo["config"]) if bp and bo else None
     res = {"lock": {k: v for k, v in locked.items() if k != "settings"}, "settings": s, "demo": bool(getattr(client, "is_demo", False)),
            "not_run": missing, "invalid": invalid, "results": rows, "per_question": pq, "head_to_head": h2h}
     (folder / "results.json").write_text(json.dumps(res, indent=2, default=str), encoding="utf-8")
@@ -199,6 +240,27 @@ def render(res: dict, gold: dict[str, dict]) -> str:
     if res["not_run"]:
         parts.append(f'<div class="box" style="margin-top:14px"><p><b>Not run:</b> {e(", ".join(res["not_run"]))} '
                      '(no API key, or demo mode). Results below compare only the setups that ran.</p></div>')
+    def money(x):
+        return "price not set" if x is None else f"${x:.4f}"
+    def rng(r):
+        lo_hi = r.get("range95")
+        return f'{r["accuracy"]:.0%} <small>({lo_hi[0]:.0%}–{lo_hi[1]:.0%})</small>' if lo_hi else f'{r["accuracy"]:.0%}'
+    dv = "".join(f'<tr><td><b>{e(r["config"])}</b></td><td class="n">{rng(r)}</td><td class="n">{money(r.get("cost_per_correct"))}</td>'
+                 f'<td class="n">{r.get("tokens_p50", 0):,}</td></tr>' for r in sorted(rows, key=lambda r: -r["accuracy"]))
+    g = h.get("gap")
+    verdict = ""
+    if g:
+        verdict = (f'<p class="sub">Best Parallel setup ({e(g["a"])}) minus best other ({e(g["b"])}): <b>{g["diff"]:+.0%}</b>, '
+                   f'95% range {g["lo"]:+.0%} to {g["hi"]:+.0%}. '
+                   + ("<b>A clear difference</b> on these questions." if g["clear"] else
+                      "<b>Too close to call</b> on this many questions: the range includes zero. Add questions to separate them.")
+                   + '</p>')
+    parts.append('<h2>Decision view</h2><p class="sub">The range shows how much the score could move with a different sample of '
+                 'questions like these (bootstrap over questions). Cost per correct answer is the list price per search divided by '
+                 'the share answered. Tokens are what your model reads per question (about 4 characters per token), a cost the '
+                 'search price leaves out.</p>'
+                 '<table><thead><tr><th>Setup</th><th>Answers found (95% range)</th><th>$ per correct answer</th>'
+                 f'<th>≈ Tokens per question</th></tr></thead><tbody>{dv}</tbody></table>{verdict}')
     tr = "".join(_search_row(r, r["config"] in front) for r in rows)
     parts.append('<h2>Results</h2><table><thead><tr><th>Setup</th><th>Recall@k</th><th>Error</th><th>Latency p50 / p95</th>'
                  f'<th>$ per 1K requests</th><th>Text returned (chars, median)</th></tr></thead><tbody>{tr}</tbody></table>'
