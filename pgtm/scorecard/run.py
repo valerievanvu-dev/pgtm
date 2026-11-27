@@ -46,6 +46,11 @@ def _load(name: str, which: str = "auto") -> list[dict]:
     if which == "real" and not real.exists():
         raise FileNotFoundError(real)
     path = example if which == "example" else real if real.exists() else example
+    return read_gold(path)
+
+
+def read_gold(path: Path) -> list[dict]:
+    """Read a gold JSONL file, dropping rows that have no answer yet."""
     rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
     # A blank answer would match every excerpt, so rows the buyer has not answered yet are skipped.
     kept = [r for r in rows if str(r.get("answer", "x")).strip() and all(str(v).strip() and v != [] for v in (r.get("expected") or {"_": "x"}).values())]
@@ -166,7 +171,7 @@ def search(client, modes: list[str], competitors: list[str], repeats: int, k: in
             def one(row):
                 if mode:
                     if getattr(client, "is_demo", False):
-                        client._demo_answer = row["answer"]  # demo only: lets the fake index "contain" the answer
+                        client._demo_answer = row["answer"][0] if isinstance(row["answer"], list) else row["answer"]  # demo only: lets the fake index "contain" the answer
                     fn = lambda: [" ".join(r.excerpts) for r in client.search(
                         objective=row["problem"], search_queries=row.get("search_queries") or [row["problem"][:200]],
                         mode=mode, advanced_settings={"max_results": k}).results]
@@ -186,7 +191,8 @@ def search(client, modes: list[str], competitors: list[str], repeats: int, k: in
                     results = list(pool.map(one, gold))
             hits = 0
             for row, texts, dt, err in results:
-                hit = any(_norm(row["answer"]) in _norm(t) for t in texts)
+                answers = row["answer"] if isinstance(row["answer"], list) else [row["answer"]]
+                hit = any(_norm(a) and _norm(a) in _norm(t) for a in answers for t in texts)
                 hits += hit
                 lats.append(dt)
                 cells.append({"id": row["id"], "hit": hit, "error": err, "rep": rep})

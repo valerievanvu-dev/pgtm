@@ -83,3 +83,41 @@ def test_low_confidence_claim_gets_40_percent_and_a_flag():
 def test_provider_quotes_match_whole_words_only():
     assert verify._quotes("see example.com for docs", ["exa"]) == []
     assert verify._quotes("we call Exa for web search", ["exa"])[0][0] == "exa"
+
+
+# ---------------------------------------------------------------- harness kit
+def _kit(tmp_path, answer="Chicago"):
+    (tmp_path / "harness.yaml").write_text("name: t\nsetups: [parallel:fast, exa]\nresults_per_query: 5\nrepeats: 3\n")
+    (tmp_path / "gold.jsonl").write_text(json.dumps({"id": "q1", "problem": "HQ?", "answer": answer}) + "\n")
+    return tmp_path
+
+
+def test_fingerprint_changes_when_answers_change(tmp_path):
+    from pgtm import kit
+    a = kit.fingerprint(_kit(tmp_path))["fingerprint"]
+    b = kit.fingerprint(_kit(tmp_path, "Boston"))["fingerprint"]
+    assert a != b
+
+
+def test_run_refuses_after_settings_change(tmp_path):
+    from pgtm import kit
+    folder = _kit(tmp_path)
+    kit.lock(folder)
+    (folder / "harness.yaml").write_text("name: t\nsetups: [parallel:fast, exa]\nresults_per_query: 10\nrepeats: 3\n")
+    try:
+        kit._check_lock(folder)
+    except SystemExit as ex:
+        assert "harness.yaml changed" in str(ex)
+        return
+    raise AssertionError("expected SystemExit")
+
+
+def test_head_to_head_counts_every_loss():
+    from pgtm import kit
+    pq = {"q1": {"parallel:fast": 1.0, "parallel:advanced": 1.0, "exa": 0.0},
+          "q2": {"parallel:fast": 0.0, "parallel:advanced": 0.33, "exa": 1.0},
+          "q3": {"parallel:fast": 1.0, "exa": 1.0}}
+    h = kit.head_to_head(pq)
+    assert [x["id"] for x in h["wins"]] == ["q1"]
+    assert [x["id"] for x in h["losses"]] == ["q2"] and h["losses"][0]["other_setup"] == "exa"
+    assert [x["id"] for x in h["ties"]] == ["q3"]
