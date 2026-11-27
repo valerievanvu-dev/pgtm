@@ -53,7 +53,17 @@ def _main(argv: list[str] | None = None) -> None:
     gt.add_argument("--processors", default="core", help="live tier: processors to check")
     gt.add_argument("--repeats", type=int, default=1, help="live tier: 1 on pull requests, 3 nightly")
     gt.add_argument("--update-baseline", action="store_true", help="save these results as the new baseline (commit the file)")
+    kt = sub.add_parser("kit", help="harness kit the buyer runs: init from an eval plan, lock the settings and answers, run and report")
+    kt.add_argument("action", choices=["init", "lock", "run"])
+    kt.add_argument("folder", nargs="?", help="kit folder (lock, run), e.g. out/kits/legora-ab")
+    kt.add_argument("--plan", help="init: eval plan folder, e.g. out/evalplans/legora-ab")
+    kt.add_argument("--name", help="init: kit name (default: the plan's folder name)")
     a = p.parse_args(argv)
+    if a.cmd == "kit" and a.action in ("init", "lock"):  # no API calls, so no client needed
+        from . import config, kit
+        config.use_demo(a.demo)
+        kit.main(None, a)
+        return
     if a.cmd == "gate":  # picks its own client per tier
         from . import gate
         raise SystemExit(gate.main(a))
@@ -84,6 +94,9 @@ def _main(argv: list[str] | None = None) -> None:
         print("6/7 Briefs (Task API)"); brief.write_briefs(client)
     if a.cmd in ("run", "research"):
         print("7/7 Deep Research (Task API)"); research.deep_research(client)
+    if a.cmd == "kit":
+        from . import kit
+        kit.main(client, a)
     if a.cmd == "evalplan":
         print("Eval plans (Task API)"); evalplan.write_plans(client, account=a.account, top_n=a.top)
     if a.cmd in ("run", "report"):

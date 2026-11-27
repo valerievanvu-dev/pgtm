@@ -107,6 +107,29 @@ fact out or list every acceptable answer: `"hq_city": ["New York", "Tel Aviv"]`.
 {"id": "s01", "problem": "…question…", "answer": "…short gold answer…", "search_queries": ["3-6 word query"]}
 ```
 
+## Harness kit: an eval the buyer runs
+
+The buyer keeps their eval harness neutral and doesn't let the vendor touch it. The kit makes
+that easy to check: the buyer runs it, the settings and answers are frozen before the run, and
+the report shows where Parallel loses as well as where it wins.
+
+```bash
+pgtm kit init --plan out/evalplans/legora-ab   # harness.yaml + gold.jsonl (answers blank) in out/kits/legora-ab
+# the buyer writes every answer in gold.jsonl and agrees harness.yaml with the vendor
+pgtm kit lock out/kits/legora-ab               # freezes both; prints a fingerprint to share
+pgtm kit run out/kits/legora-ab                # stops if anything changed since the lock; writes report.html
+```
+
+- **Same test for every vendor:** Parallel modes, Exa and Tavily all get the same questions and
+  the same number of results (`results_per_query`), with 3 repeats.
+- **Locked:** the lock stores SHA-256 hashes of `harness.yaml` and `gold.jsonl`. `run` refuses
+  if either changed, so nobody can tune the test after seeing results. The hash proves the
+  answers didn't change without revealing them.
+- **Report:** results, recall against cost (the frontier), and question by question, the best
+  Parallel setup against the best other vendor, **listing every question where Parallel is behind**.
+- Setups without an API key, and competitors in demo mode, are listed as "not run" rather than
+  silently dropped.
+
 ## Eval regression gate
 
 A prompt or config change can make the output worse without breaking any code, so ordinary
@@ -211,6 +234,7 @@ pgtm/alerts.py           Slack digest of new trigger events
 pgtm/signals.py          Monitor create / pull
 pgtm/brief.py            Task API account briefs
 pgtm/evalplan.py         Task API eval plan + gold-question template per account
+pgtm/kit.py              harness kit: init, lock (fingerprint), run, report
 pgtm/gate.py             eval regression gate (demo: exact; live: tolerance bands)
 tests/                   unit tests for the hard rules
 scorecard/baseline.json  saved metrics the gate compares against
