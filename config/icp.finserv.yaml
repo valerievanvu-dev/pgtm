@@ -182,6 +182,27 @@ scoring:
   tiers:
     A: 70
     B: 50
+fit:
+  # Account-fit model (`pgtm fit`): is the company open to adopting AI agents, and would it pay for
+  # agent web search? Funding and company size are not part of fit. These rules only seed the labels;
+  # your corrections in fit_labels.csv override them.
+  definition: >-
+    Fit means the company is open to adopting AI agents and would pay for a web search or
+    research API for those agents. Evidence of openness: AI agents, LLM assistants or agentic search it has
+    built or deployed, and AI or agent engineering hiring. Evidence it would pay for agent search: agents that
+    need live web data, or a web search provider (or in-house crawler) already in use. Funding, size and
+    company age do not matter; an established bank deploying agents can be a strong fit.
+  points:
+    ai_initiative: 30        # has built or deployed an AI agent, LLM assistant or agentic search
+    agent_product: 15        # a described AI product in use
+    web_data_use_case: 20    # live web data is part of what the agents do (core use cases); unknown = half
+    current_web_provider: 20 # named provider = already pays for agent search; in-house = 15; none = 5
+    ai_eng_hiring: 15        # building more: open AI, ML, search or agent roles
+  signal_bonus_per_event: 3
+  signal_bonus_cap: 9
+  tiers:
+    A: 70
+    B: 45
 verify:
   top_n: 10
   search_mode: advanced

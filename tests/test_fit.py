@@ -75,3 +75,13 @@ def test_profile_links_and_buyer_evidence_are_removed():
     text = fit.profile(a, AS_OF)
     assert "Jane Roe" not in text and "linkedin.com/in" not in text
     assert "technical_buyer_title: CTO | high" in text and "Launched agents" in text
+
+
+def test_fit_ignores_funding_and_rewards_adoption():
+    bank = _acct("Big Bank", "https://bank.example", ai_initiative="Launched an LLM research agent, 2026-03",
+                 agent_product="advisor assistant", web_data_use_case="deep_research",
+                 current_web_provider="In-house crawler", ai_eng_hiring="20 roles", latest_funding="Not Found")
+    funded = {**bank, "fields": {**bank["fields"], "latest_funding": "Series B | 2026-10"}}
+    assert fit.prior(bank, CFG)["tier"] == "A"
+    assert fit.prior(bank, CFG)["score"] == fit.prior(funded, CFG)["score"]
+    assert "latest_funding" not in fit.profile(funded, AS_OF)

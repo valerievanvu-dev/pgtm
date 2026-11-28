@@ -5,8 +5,11 @@ Trajectory credits). The model sees an account profile built from research alrea
 returns probabilities for tier A, B or C. Trajectory trains those probabilities against our labels
 with Brier loss (RLCD), so the output is a calibrated fit score, not just a class.
 
+Fit means: open to adopting AI agents, and would pay for agent web search (the `fit:` block in the
+ICP config). Funding and size are not part of it, unlike the outreach score in score.py.
+
 Labels come from two places:
-- the rule tier from score.py, as a soft label (default 0.8 on the rule tier), because the rules
+- the fit rules (`prior`), as a soft label (default 0.8 on the rule tier), because the rules
   are a heuristic, not ground truth;
 - your corrections in out/<workspace>/fit_labels.csv, as hard labels. These are what let the
   model beat the rules, so review that file before training.
@@ -36,6 +39,8 @@ HIDDEN_FIELDS = {"technical_buyer_name", "technical_buyer_profile_url",
 # The title is useful; its evidence is usually the person's name and profile link, so it is not shown.
 NO_EXCERPT_FIELDS = {"technical_buyer_title"}
 PERSON_LINK = re.compile(r"\(?https?://(?:[a-z]+\.)?(?:linkedin\.com/in|x\.com|twitter\.com)/[^\s)\]\"|]*\)?", re.I)
+# Not part of fit (see `fit.definition`), so not shown: the model should not learn to lean on them.
+NOT_FIT_FIELDS = {"latest_funding", "funding_stage"}
 MAX_EXCERPT = 240
 
 
@@ -49,24 +54,70 @@ def labels_path() -> Path:
     return config.OUT_DIR / "fit_labels.csv"
 
 
+DEFAULT_FIT = {
+    "definition": "Fit means the company is open to adopting AI agents and would pay for a web search or research "
+                  "API for those agents. Funding, size and company age do not matter.",
+    "points": {"ai_initiative": 30, "agent_product": 15, "web_data_use_case": 20, "current_web_provider": 20,
+               "ai_eng_hiring": 15},
+    "signal_bonus_per_event": 3, "signal_bonus_cap": 9, "tiers": {"A": 70, "B": 45},
+}
+
+
+def fit_cfg(cfg: dict) -> dict:
+    return {**DEFAULT_FIT, **(cfg.get("fit") or {})}
+
+
 def instructions(cfg: dict) -> str:
     """What 'fit' means, written from the ICP config so a retargeted workspace retrains on its own ICP."""
-    s = cfg["scoring"]
+    s, f = cfg["scoring"], fit_cfg(cfg)
     objective = " ".join(str(cfg["findall"].get("objective_any") or cfg["findall"]["objective"]).split())
     return (
         "You qualify sales accounts for a company that sells web search and web research APIs to teams "
         "building AI agents.\n\n"
         f"Target profile: {objective}\n\n"
-        "Strong signs of fit: a core use of web data in the product ("
-        + ", ".join(s["core_use_cases"]) + "); a named web-data provider in place that could be displaced ("
-        + ", ".join(s["competitors"]) + ") or an in-house crawler; funding in the last "
-        f"{s['funding_window_months']} months; open AI or agent engineering roles; a described agent product; "
-        "recent buying signals. Weigh each fact by its stated confidence: a low-confidence claim is weak evidence.\n\n"
+        + " ".join(str(f["definition"]).split()) + "\n\n"
+        "Live web data uses that matter: " + ", ".join(s["core_use_cases"]) + ". Search providers that show an "
+        "existing budget: " + ", ".join(s["competitors"]) + ", or an in-house crawler. Weigh each fact by its "
+        "stated confidence: a low-confidence claim is weak evidence.\n\n"
         "Choose one tier:\n"
-        "A = strong fit, contact this quarter.\n"
-        "B = possible fit, nurture and re-check later.\n"
-        "C = poor fit, do not pursue."
+        "A = strong fit: clearly adopting AI agents and a likely buyer of agent search. Contact this quarter.\n"
+        "B = possible fit: adopting AI, but the need or budget for agent search is unclear. Nurture.\n"
+        "C = poor fit: little sign of AI agent adoption or of any need for web search. Do not pursue."
     )
+
+
+def prior(acct: dict, cfg: dict) -> dict:
+    """Rule tier for fit (adoption + willingness to pay), confidence-weighted like score.py. No funding."""
+    f, basis = acct.get("fields") or {}, acct.get("basis") or {}
+    fc, pts, cf = fit_cfg(cfg), fit_cfg(cfg)["points"], cfg["scoring"]["confidence_factor"]
+    parts = {}
+
+    def add(field, raw, why):
+        c = (basis.get(field) or {}).get("confidence", "missing")
+        parts[field] = {"points": round(raw * cf.get(c, cf["missing"]), 1), "max": pts[field], "why": why}
+
+    found = score._found
+    add("ai_initiative", pts["ai_initiative"] if found(f.get("ai_initiative")) else 0,
+        "deployed AI" if found(f.get("ai_initiative")) else "none found")
+    add("agent_product", pts["agent_product"] if found(f.get("agent_product")) else 0, "described")
+    use = str(f.get("web_data_use_case", "")).strip().lower()
+    # "unknown" means the research found nothing either way: half credit, not evidence of no need.
+    w = 1 if use in cfg["scoring"]["core_use_cases"] else 0.5 if use in ("", "unknown") else 0
+    add("web_data_use_case", round(pts["web_data_use_case"] * w, 1), use or "unknown")
+    pl = str(f.get("current_web_provider", "")).lower()
+    if any(c in pl for c in cfg["scoring"]["competitors"]):
+        add("current_web_provider", pts["current_web_provider"], "pays for a search provider")
+    elif "in-house" in pl or "inhouse" in pl or "own crawler" in pl:
+        add("current_web_provider", round(pts["current_web_provider"] * 0.75), "built its own")
+    else:
+        add("current_web_provider", round(pts["current_web_provider"] * 0.25), "none public")
+    add("ai_eng_hiring", pts["ai_eng_hiring"] if found(f.get("ai_eng_hiring")) else 0,
+        "hiring" if found(f.get("ai_eng_hiring")) else "none listed")
+    bonus = min(len(acct.get("signals") or []) * fc["signal_bonus_per_event"], fc["signal_bonus_cap"])
+    total = round(sum(p["points"] for p in parts.values()) + bonus, 1)
+    t = fc["tiers"]
+    return {"score": total, "tier": "A" if total >= t["A"] else "B" if total >= t["B"] else "C",
+            "parts": parts, "signal_bonus": bonus}
 
 
 def profile(acct: dict, as_of: date) -> str:
@@ -77,7 +128,7 @@ def profile(acct: dict, as_of: date) -> str:
         lines.append(f"Description: {acct['description']}")
     lines.append("\nResearch fields (value | confidence | evidence):")
     for k, v in f.items():
-        if k in HIDDEN_FIELDS:
+        if k in HIDDEN_FIELDS or k in NOT_FIT_FIELDS:
             continue
         b = basis.get(k) or {}
         excerpt = "" if k in NO_EXCERPT_FIELDS else _clean(
@@ -129,12 +180,11 @@ def read_labels() -> dict[str, dict]:
         return {r["domain"]: r for r in csv.DictReader(fh) if r.get("domain")}
 
 
-def _scored(cfg: dict, as_of: date) -> list[dict]:
+def _scored(cfg: dict) -> list[dict]:
     state = config.load_state()
     if not state.get("accounts"):
         raise SystemExit(f"No accounts in {config.STATE_FILE}. Run the pipeline (or copy a saved run there) first.")
-    accts = [a for a in state["accounts"] if a.get("fields")]
-    return [score.score_account(a, cfg["scoring"], today=as_of) for a in accts]
+    return [{**a, "fit": prior(a, cfg)} for a in state["accounts"] if a.get("fields")]
 
 
 def write_labels(as_of: date | None = None) -> Path:
@@ -142,14 +192,14 @@ def write_labels(as_of: date | None = None) -> Path:
     cfg, as_of = config.icp(), as_of or date.today()
     old = read_labels()
     rows = []
-    for a in sorted(_scored(cfg, as_of), key=lambda a: -a["score"]):
-        k = _key(a)
+    for a in sorted(_scored(cfg), key=lambda a: -a["fit"]["score"]):
+        k, p = _key(a), a["fit"]
         prev = old.get(k, {})
-        rows.append({"domain": k, "name": a["name"], "rule_tier": a["tier"], "rule_score": a["score"],
+        rows.append({"domain": k, "name": a["name"], "rule_tier": p["tier"], "rule_score": p["score"],
                      "label": prev.get("label", ""), "note": prev.get("note", ""),
                      "company_type": a["fields"].get("company_type", ""),
-                     "why": "; ".join(f"{k} {v['points']}/{v['max']} ({v['why']})" for k, v in a["score_parts"].items())
-                            + (f"; signals +{a['signal_bonus']}" if a.get("signal_bonus") else ""),
+                     "why": "; ".join(f"{k} {v['points']}/{v['max']} ({v['why']})" for k, v in p["parts"].items())
+                            + (f"; signals +{p['signal_bonus']}" if p["signal_bonus"] else ""),
                      "agent_product": str(a["fields"].get("agent_product", ""))[:160]})
     p = labels_path()
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -171,7 +221,7 @@ def build_examples(accounts: list[dict], labels: dict[str, dict], cfg: dict, as_
             continue
         if human and human not in CHOICES:
             raise SystemExit(f"fit_labels.csv: {k} has label '{human}'; use A, B, C, SKIP or leave it blank")
-        tier = human or score.score_account(a, cfg["scoring"], today=as_of)["tier"]
+        tier = human or prior(a, cfg)["tier"]
         out.append({
             "id": "fit-" + "".join(ch if ch.isalnum() else "-" for ch in k)[:80],
             "split": split_for(k, test_share),
