@@ -27,3 +27,6 @@ include = ["pgtm*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+pgtm = ["fit_spec/*", "*.html"]

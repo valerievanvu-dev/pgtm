@@ -227,6 +227,39 @@ drops below the baseline saved in `scorecard/baseline.json`.
 - Workflow: `.github/workflows/eval-gate.yml`. To block merges, require the `checks` status in
   branch protection.
 
+## Account-fit model on Trajectory
+
+Train a small open model to tier accounts A, B or C from research already paid for, using
+[Trajectory](https://docs.trajectory.ai)'s decision training (RLCD). The model returns a probability for
+each tier and is trained against the label with Brier loss, so the output is a calibrated fit score.
+No Parallel or Exa credits: `pgtm fit` reads only `state.json`, and the Trajectory sandbox has no network.
+
+```bash
+pgtm --workspace finserv fit labels     # out/finserv/fit_labels.csv: rule tier filled in, label blank
+# correct the 'label' column where the rules are wrong: A, B, C, or SKIP to drop a row
+pgtm --workspace finserv fit export     # out/finserv/trajectory/fit/: tasks.jsonl, spec/, trajectory_fit.py
+cd out/finserv/trajectory/fit
+pip install trajectory-sdk              # then set TRAJECTORY_API_KEY and TRAJECTORY_AGENT_ID
+python trajectory_fit.py upload --smoke # 4 tasks: check the harness records a grade first
+python trajectory_fit.py upload         # the full spec
+python trajectory_fit.py baseline       # untrained model on the test split
+python trajectory_fit.py train --steps 20
+python trajectory_fit.py eval --checkpoint <id>
+```
+
+- **What the model sees:** each research field with its value, confidence and a short cited excerpt,
+  the match conditions, the provider evidence and recent signals. Never the score, the tier, or a
+  contact's name or profile URL.
+- **Labels:** without a correction, the rule tier from `score.py` as a soft label (0.8, then 0.1 and
+  0.1; `--rule-weight`). With one, your tier as a hard label. Rule labels alone only teach the model
+  the rules; your corrections are what can make it better than them.
+- **Rewards:** `accuracy` (reported) and `brier` (1 minus Brier loss, for calibration) per task.
+- **Split:** about 20% held out (`--test-share`), assigned by a hash of the domain, so a re-export
+  keeps each account on the same side.
+- **Cost:** billed by Trajectory per token and sandbox second; see its
+  [pricing](https://docs.trajectory.ai/pricing.md). The default model is the cheapest trainable one,
+  Nemotron 3.5 Lightning. `python trajectory_fit.py options` lists what a model supports.
+
 ## Run it
 
 ```bash
@@ -339,6 +372,7 @@ pgtm/kit.py              harness kit: init, lock (fingerprint), run, report
 pgtm/gate.py             eval regression gate (demo: exact; live: tolerance bands)
 pgtm/app.py              demo app: both vendors side by side (+ app_template.html)
 pgtm/report.py           HTML report
+pgtm/fit.py              account-fit decision spec for Trajectory (+ fit_spec/: harness, Dockerfile, launcher)
 pgtm/scorecard/          PoC harness + HTML
 pgtm/demo.py             offline client built from the SDK's own response models
 tests/                   unit tests for the hard rules

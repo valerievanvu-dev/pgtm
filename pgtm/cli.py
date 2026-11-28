@@ -66,6 +66,11 @@ def _main(argv: list[str] | None = None) -> None:
     ap.add_argument("--share", action="store_true", help="mask every email, for a copy that leaves this machine")
     ex = sub.add_parser("exa", help="the same pipeline on Exa (Websets, Agent, Monitors) for a head-to-head")
     ex.add_argument("stage", nargs="?", default="all", choices=["all", "list", "brief", "research", "signals"])
+    ft = sub.add_parser("fit", help="account-fit decision model: write labels to review, or export a Trajectory spec (offline, no API calls)")
+    ft.add_argument("action", choices=["labels", "export"])
+    ft.add_argument("--as-of", help="date the profiles and rule tiers are computed for (YYYY-MM-DD, default today)")
+    ft.add_argument("--rule-weight", type=float, default=0.8, help="export: probability on the rule tier when no human label exists")
+    ft.add_argument("--test-share", type=float, default=0.2, help="export: share of accounts held out for evaluation")
     a = p.parse_args(argv)
     from . import config as _cfg
     _cfg.use_workspace(a.workspace)
@@ -73,6 +78,11 @@ def _main(argv: list[str] | None = None) -> None:
         from . import config, kit
         config.use_demo(a.demo)
         kit.main(None, a)
+        return
+    if a.cmd == "fit":  # offline: reads saved state only
+        from . import config, fit
+        config.use_demo(a.demo)
+        fit.main(a)
         return
     if a.cmd == "app":
         from . import app, config
