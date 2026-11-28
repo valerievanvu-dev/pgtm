@@ -65,3 +65,13 @@ def test_split_is_stable_and_both_splits_exist():
     for share in (0.0, 1.0):  # force everything to one side; the export must still produce both splits
         splits = {e["split"] for e in fit.build_examples(accts, {}, CFG, AS_OF, test_share=share)}
         assert splits == {"train", "test"}
+
+
+def test_profile_links_and_buyer_evidence_are_removed():
+    a = _acct("Co", "https://co.example", technical_buyer_title="CTO", ai_initiative="agents")
+    a["basis"]["technical_buyer_title"] = {"confidence": "high", "citations": [{"excerpts": ["Jane Roe CTO"]}]}
+    a["basis"]["ai_initiative"] = {"confidence": "high", "citations": [
+        {"excerpts": ["Launched agents, says [Jo Bloggs](https://www.linkedin.com/in/jo-bloggs-123) today"]}]}
+    text = fit.profile(a, AS_OF)
+    assert "Jane Roe" not in text and "linkedin.com/in" not in text
+    assert "technical_buyer_title: CTO | high" in text and "Launched agents" in text

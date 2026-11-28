@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import re
 import shutil
 from datetime import date
 from pathlib import Path
@@ -32,7 +33,15 @@ TEMPLATES = Path(__file__).resolve().parent / "fit_spec"
 # Contact details never go to the model: they say nothing about fit and are personal data.
 HIDDEN_FIELDS = {"technical_buyer_name", "technical_buyer_profile_url",
                  "backup_contact_name", "backup_contact_title", "backup_contact_profile_url"}
+# The title is useful; its evidence is usually the person's name and profile link, so it is not shown.
+NO_EXCERPT_FIELDS = {"technical_buyer_title"}
+PERSON_LINK = re.compile(r"\(?https?://(?:[a-z]+\.)?(?:linkedin\.com/in|x\.com|twitter\.com)/[^\s)\]\"|]*\)?", re.I)
 MAX_EXCERPT = 240
+
+
+def _clean(text: str) -> str:
+    """One line, personal profile links removed, capped."""
+    return " ".join(PERSON_LINK.sub("", str(text or "")).split())[:MAX_EXCERPT]
 MAX_SIGNALS = 5
 
 
@@ -71,8 +80,8 @@ def profile(acct: dict, as_of: date) -> str:
         if k in HIDDEN_FIELDS:
             continue
         b = basis.get(k) or {}
-        excerpt = next((e for c in b.get("citations") or [] for e in c.get("excerpts") or [] if e), "")
-        excerpt = " ".join(str(excerpt).split())[:MAX_EXCERPT]
+        excerpt = "" if k in NO_EXCERPT_FIELDS else _clean(
+            next((e for c in b.get("citations") or [] for e in c.get("excerpts") or [] if e), ""))
         lines.append(f"- {k}: {v} | {b.get('confidence', 'missing')}" + (f" | \"{excerpt}\"" if excerpt else ""))
     mc = acct.get("match_conditions") or {}
     if mc:
@@ -81,13 +90,13 @@ def profile(acct: dict, as_of: date) -> str:
     ev = (acct.get("provider_check") or {}).get("evidence") or []
     if ev:
         lines.append("\nWeb provider evidence from the company's own pages:")
-        lines += [f"- {e.get('provider')}: \"{' '.join(str(e.get('quote', '')).split())[:MAX_EXCERPT]}\"" for e in ev[:3]]
+        lines += [f"- {e.get('provider')}: \"{_clean(e.get('quote', ''))}\"" for e in ev[:3]]
     sigs = acct.get("signals") or []
     if sigs:
         lines.append(f"\nRecent signals ({len(sigs)}):")
         for s in sigs[:MAX_SIGNALS]:
             when = s.get("event_date") or s.get("date") or ""
-            lines.append(f"- {s.get('signal_type', 'event')} {when}: {' '.join(str(s.get('summary', '')).split())[:MAX_EXCERPT]}")
+            lines.append(f"- {s.get('signal_type', 'event')} {when}: {_clean(s.get('summary', ''))}")
     return "\n".join(lines)
 
 
@@ -138,6 +147,9 @@ def write_labels(as_of: date | None = None) -> Path:
         prev = old.get(k, {})
         rows.append({"domain": k, "name": a["name"], "rule_tier": a["tier"], "rule_score": a["score"],
                      "label": prev.get("label", ""), "note": prev.get("note", ""),
+                     "company_type": a["fields"].get("company_type", ""),
+                     "why": "; ".join(f"{k} {v['points']}/{v['max']} ({v['why']})" for k, v in a["score_parts"].items())
+                            + (f"; signals +{a['signal_bonus']}" if a.get("signal_bonus") else ""),
                      "agent_product": str(a["fields"].get("agent_product", ""))[:160]})
     p = labels_path()
     p.parent.mkdir(parents=True, exist_ok=True)
