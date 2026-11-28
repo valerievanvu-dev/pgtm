@@ -17,6 +17,7 @@ Labels come from two places:
 Commands:
   pgtm [--workspace W] fit labels    write or refresh fit_labels.csv for review
   pgtm [--workspace W] fit export    write the spec folder: tasks.jsonl, spec/, trajectory_fit.py
+  pgtm [--workspace W] fit demo      local page: pick an account, ask the deployed model live
 """
 from __future__ import annotations
 
@@ -273,6 +274,10 @@ def summary(out_dir: Path) -> str:
 
 def main(a) -> None:
     as_of = date.fromisoformat(a.as_of) if getattr(a, "as_of", None) else None
+    if a.action == "demo":
+        from . import fit_demo
+        fit_demo.serve(port=a.port, model=a.model)
+        return
     if a.action == "labels":
         p = write_labels(as_of)
         print(f"Wrote {p}\nFill the 'label' column with A, B or C where the rule tier is wrong (SKIP drops a row), "

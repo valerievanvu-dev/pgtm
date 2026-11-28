@@ -245,6 +245,7 @@ python trajectory_fit.py upload         # the full spec
 python trajectory_fit.py baseline       # untrained model on the test split
 python trajectory_fit.py train --steps 20
 python trajectory_fit.py eval --checkpoint <id>
+pgtm --workspace finserv fit demo       # local page: pick an account, ask the deployed model live
 ```
 
 - **What the model sees:** each research field with its value, confidence and a short cited excerpt,
@@ -373,6 +374,7 @@ pgtm/gate.py             eval regression gate (demo: exact; live: tolerance band
 pgtm/app.py              demo app: both vendors side by side (+ app_template.html)
 pgtm/report.py           HTML report
 pgtm/fit.py              account-fit decision spec for Trajectory (+ fit_spec/: harness, Dockerfile, launcher)
+pgtm/fit_demo.py         live demo page for the deployed fit model (+ fit_demo.html)
 pgtm/scorecard/          PoC harness + HTML
 pgtm/demo.py             offline client built from the SDK's own response models
 tests/                   unit tests for the hard rules
