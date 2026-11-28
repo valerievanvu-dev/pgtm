@@ -1,7 +1,7 @@
 """Runs inside Trajectory's sandbox, once per task: one account-fit decision.
 
 Inputs (task env vars): FIT_INPUT (the account profile), FIT_INSTRUCTIONS (what fit means),
-FIT_LABEL (JSON list of probabilities for A, B, C). The label is never sent to the model.
+FIT_LABEL (JSON list of probabilities for tiers A, B, C, shown to the model as strong, possible, poor fit). The label is never sent to the model.
 
 Rewards:
 - decision.outcome.0..2 (weight 0): the label vector that RLCD trains against with Brier loss.
@@ -13,7 +13,7 @@ import os
 
 from trajectory import Client
 
-CHOICES = ["A", "B", "C"]
+CHOICES = ["strong fit", "possible fit", "poor fit"]  # tiers A, B, C
 
 client = Client()
 tid = client.trajectories.create().tid

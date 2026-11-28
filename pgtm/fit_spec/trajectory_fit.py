@@ -84,7 +84,8 @@ def main() -> None:
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--smoke", action="store_true", help="upload: 4 tasks only, to check the harness first")
     p.add_argument("--steps", type=int, default=20, help="train: optimizer steps (start small; watch the cost)")
-    p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--batch-size", type=int, default=32)
+    p.add_argument("--lr", type=float, default=1e-5, help="train: learning rate (Trajectory default 1e-4 swung between answers)")
     p.add_argument("--checkpoint", help="eval: checkpoint ID from the training run")
     a = p.parse_args()
     client = Client()
@@ -104,7 +105,7 @@ def main() -> None:
     elif a.action == "train":
         run = client.rl.train(
             bench_id=_bench_id(), base_model_slug=a.model,
-            options={"algorithm": "rlcd", "num_steps": a.steps, "batch_size": a.batch_size, "group_size": 1,
+            options={"algorithm": "rlcd", "num_steps": a.steps, "batch_size": a.batch_size, "learning_rate": a.lr, "group_size": 1,
                      "min_trajectories_per_group": 1, "train_on_all_fail": True, "train_on_all_pass": True,
                      "train_on_zero_advantage": True},
         )

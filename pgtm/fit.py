@@ -79,10 +79,10 @@ def instructions(cfg: dict) -> str:
         "Live web data uses that matter: " + ", ".join(s["core_use_cases"]) + ". Search providers that show an "
         "existing budget: " + ", ".join(s["competitors"]) + ", or an in-house crawler. Weigh each fact by its "
         "stated confidence: a low-confidence claim is weak evidence.\n\n"
-        "Choose one tier:\n"
-        "A = strong fit: clearly adopting AI agents and a likely buyer of agent search. Contact this quarter.\n"
-        "B = possible fit: adopting AI, but the need or budget for agent search is unclear. Nurture.\n"
-        "C = poor fit: little sign of AI agent adoption or of any need for web search. Do not pursue."
+        "Choose one:\n"
+        "strong fit: clearly adopting AI agents and a likely buyer of agent search. Contact this quarter.\n"
+        "possible fit: adopting AI, but the need or budget for agent search is unclear. Nurture.\n"
+        "poor fit: little sign of AI agent adoption or of any need for web search. Do not pursue."
     )
 
 
