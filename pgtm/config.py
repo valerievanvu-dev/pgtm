@@ -12,6 +12,21 @@ CONFIG_DIR = ROOT / "config"
 OUT_DIR = ROOT / "out"            # live results
 STATE_FILE = OUT_DIR / "state.json"
 DEMO = False
+ICP_FILE = "icp.yaml"
+WORKSPACE = ""
+
+
+def use_workspace(name: str | None) -> None:
+    """A named workspace (e.g. `--workspace fintech`) reads config/icp.<name>.yaml and writes to out/<name>/,
+    so a fresh demo never mixes with earlier runs."""
+    global OUT_DIR, STATE_FILE, ICP_FILE, WORKSPACE
+    if not name:
+        return
+    WORKSPACE = name
+    if (CONFIG_DIR / f"icp.{name}.yaml").exists():
+        ICP_FILE = f"icp.{name}.yaml"
+    OUT_DIR = OUT_DIR / name
+    STATE_FILE = OUT_DIR / "state.json"
 
 
 def use_demo(demo: bool) -> None:
@@ -19,6 +34,8 @@ def use_demo(demo: bool) -> None:
     global OUT_DIR, STATE_FILE, DEMO
     DEMO = demo
     OUT_DIR = ROOT / "out" / "demo" if demo else ROOT / "out"
+    if WORKSPACE:
+        OUT_DIR = OUT_DIR / WORKSPACE
     STATE_FILE = OUT_DIR / "state.json"
 
 
@@ -28,7 +45,7 @@ def load_yaml(name: str) -> dict[str, Any]:
 
 
 def icp() -> dict[str, Any]:
-    return load_yaml("icp.yaml")
+    return load_yaml(ICP_FILE)
 
 
 def pricing() -> dict[str, Any]:

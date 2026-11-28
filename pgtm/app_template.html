@@ -1,0 +1,650 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finserv Prospect Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+/* Layout: a dark operator rail on the left, a cool light canvas on the right. Two vendor hues carry every comparison:
+   Parallel electric indigo (left side of every duel), Exa amber (right side). Semantic colors stay separate. */
+:root {
+  --canvas: #f2f4f8; --panel: #ffffff; --sunk: #f6f7fa; --ink: #0b1220; --muted: #5d6779; --faint: #8a93a3; --line: #e3e7ee;
+  --rail: #0b1220; --rail-ink: #c7d0e0; --rail-dim: #7d889c; --rail-line: #1d2638; --rail-hi: #172033;
+  --par: #3654ff; --par-soft: #e9edff; --par-ink: #2338c9; --exa: #d9820f; --exa-soft: #fdf0dc; --exa-ink: #a35f00;
+  --good: #14804a; --good-soft: #e1f4e9; --warn: #b25d00; --warn-soft: #fdf0dc; --bad: #c0362c; --bad-soft: #fde7e5;
+  --violet: #7446d8; --violet-soft: #efe9fd; --teal: #0f8a8a; --teal-soft: #e0f4f3;
+  --mono-l: 92%; --mono-tl: 32%; --grid: rgb(11 18 32 / .045); --shadow: 0 1px 2px rgb(11 18 32 / .05), 0 8px 24px -12px rgb(11 18 32 / .12);
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r: 12px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #070b13; --panel: #0e1521; --sunk: #0b111b; --ink: #e8edf6; --muted: #98a3b6; --faint: #6c768a; --line: #1c2637;
+  --rail: #05080f; --rail-line: #151d2c; --rail-hi: #121a29;
+  --par: #8096ff; --par-soft: #18204a; --par-ink: #a9b8ff; --exa: #f2ae55; --exa-soft: #33240e; --exa-ink: #f7c785;
+  --good: #4fc887; --good-soft: #0f2c1c; --warn: #f0a54a; --warn-soft: #34240d; --bad: #f2786e; --bad-soft: #3a1512;
+  --violet: #ad8eff; --violet-soft: #241a40; --teal: #4fd1cf; --teal-soft: #0d2b2b;
+  --mono-l: 20%; --mono-tl: 78%; --grid: rgb(255 255 255 / .035); --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px -14px rgb(0 0 0 / .6);
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #070b13; --panel: #0e1521; --sunk: #0b111b; --ink: #e8edf6; --muted: #98a3b6; --faint: #6c768a; --line: #1c2637;
+  --rail: #05080f; --rail-line: #151d2c; --rail-hi: #121a29;
+  --par: #8096ff; --par-soft: #18204a; --par-ink: #a9b8ff; --exa: #f2ae55; --exa-soft: #33240e; --exa-ink: #f7c785;
+  --good: #4fc887; --good-soft: #0f2c1c; --warn: #f0a54a; --warn-soft: #34240d; --bad: #f2786e; --bad-soft: #3a1512;
+  --violet: #ad8eff; --violet-soft: #241a40; --teal: #4fd1cf; --teal-soft: #0d2b2b;
+  --mono-l: 20%; --mono-tl: 78%; --grid: rgb(255 255 255 / .035); --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px -14px rgb(0 0 0 / .6);
+  color-scheme: dark }
+* { box-sizing: border-box }
+html, body { height: 100% }
+body { background: var(--canvas); color: var(--ink); font: 14px/1.55 var(--body); -webkit-font-smoothing: antialiased }
+a { color: var(--par-ink); text-underline-offset: 2px }
+:focus-visible { outline: 2px solid var(--par); outline-offset: 2px; border-radius: 4px }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: -.02em }
+h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.02; font-weight: 700 }
+h2 { font-size: 19px; font-weight: 600 }
+h3 { font-size: 15px; font-weight: 600 }
+.eyebrow { font: 500 11px/1.2 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted) }
+.muted { color: var(--muted) } .small { font-size: 12.5px } .num { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.lede { color: var(--muted); max-width: 68ch; font-size: 15.5px; margin: 12px 0 0 }
+
+/* shell */
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100% }
+.rail { background: var(--rail); color: var(--rail-ink); position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 22px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) 14px 18px max(14px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--rail-line) }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px }
+.brand b { font: 600 15.5px/1.15 var(--display); color: #fff; letter-spacing: -.01em }
+.brand small { display: block; font: 500 10.5px var(--mono); color: var(--rail-dim); letter-spacing: .06em; text-transform: uppercase; margin-top: 3px }
+.mark { width: 30px; height: 30px; border-radius: 8px; flex: none; position: relative; background: #ffffff12; overflow: hidden }
+.mark::before, .mark::after { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; top: 5px; mix-blend-mode: screen }
+.mark::before { left: 2px; background: #3654ff } .mark::after { right: 2px; background: #e08a12 }
+nav.side { display: grid; gap: 2px }
+nav.side a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; color: var(--rail-ink); text-decoration: none; font-weight: 500 }
+nav.side a svg { width: 17px; height: 17px; flex: none; opacity: .75 }
+nav.side a .ct { margin-left: auto; font: 500 11px var(--mono); color: var(--rail-dim) }
+nav.side a:hover { background: var(--rail-hi) }
+nav.side a[aria-current="page"] { background: var(--rail-hi); color: #fff; box-shadow: inset 2px 0 0 #8096ff }
+nav.side a[aria-current="page"] svg { opacity: 1 }
+.runcard { margin-top: auto; border: 1px solid var(--rail-line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; font-size: 12px }
+.runcard .row { display: flex; justify-content: space-between; gap: 8px; color: var(--rail-dim) }
+.runcard .row b { color: var(--rail-ink); font: 500 12px var(--mono) }
+.live { display: inline-flex; align-items: center; gap: 6px; color: #7ee2a8; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase }
+.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 3px #3ddc8433 }
+main { min-width: 0; padding-block: 34px 72px; padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px)) }
+.page { max-width: 1180px; margin: 0 auto; display: grid; gap: 26px }
+.page > * { min-width: 0 }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr) }
+  .rail { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--rail-line) }
+  .brand small, .runcard { display: none }
+  .brand b { font-size: 14px }
+  nav.side { display: flex; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0 }
+  nav.side a { padding: 7px 9px; white-space: nowrap } nav.side a svg, nav.side a .ct { display: none }
+  nav.side a[aria-current="page"] { box-shadow: inset 0 -2px 0 #8096ff }
+  main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 22px 56px }
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--rail) }
+
+/* surfaces */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); min-width: 0 }
+.pad { padding: 22px } .card-h { padding: 20px 22px 0; display: grid; gap: 4px }
+.cols { display: grid; gap: 18px; grid-template-columns: repeat(12, minmax(0, 1fr)) }
+.c12 { grid-column: span 12 } .c8 { grid-column: span 8 } .c7 { grid-column: span 7 } .c6 { grid-column: span 6 } .c5 { grid-column: span 5 } .c4 { grid-column: span 4 }
+@media (max-width: 1080px) { .c8, .c7, .c6, .c5, .c4 { grid-column: span 12 } }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; font: 500 12px var(--body); background: var(--sunk); color: var(--muted); border: 1px solid var(--line); white-space: nowrap }
+.chip.p { background: var(--par-soft); color: var(--par-ink); border-color: transparent } .chip.e { background: var(--exa-soft); color: var(--exa-ink); border-color: transparent }
+.chip.good { background: var(--good-soft); color: var(--good); border-color: transparent } .chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent }
+.chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent } .chip.violet { background: var(--violet-soft); color: var(--violet); border-color: transparent }
+.chip.teal { background: var(--teal-soft); color: var(--teal); border-color: transparent }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none } .dot.p { background: var(--par) } .dot.e { background: var(--exa) }
+.dot.off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line) }
+.tier { font: 600 11.5px/1 var(--mono); min-width: 22px; height: 22px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 6px; background: var(--sunk); color: var(--muted); border: 1px solid var(--line) }
+.tier.A { background: var(--good-soft); color: var(--good); border-color: transparent } .tier.B { background: var(--warn-soft); color: var(--warn); border-color: transparent }
+.mono-av { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font: 600 12.5px var(--display); flex: none; letter-spacing: 0 }
+
+/* hero duel */
+.hero { position: relative; overflow: hidden; padding: 30px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 30px; align-items: center;
+  background-color: var(--panel); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 28px 28px }
+.hero::after { content: ""; position: absolute; inset: auto -10% -60% 30%; height: 120%; background: radial-gradient(closest-side, color-mix(in oklab, var(--par) 14%, transparent), transparent); pointer-events: none }
+@media (max-width: 1080px) { .hero { grid-template-columns: minmax(0, 1fr); padding: 24px } }
+.hero h1 .p { color: var(--par) } .hero h1 .e { color: var(--exa) }
+.duel { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden }
+.duel .side { padding: 18px; display: grid; gap: 14px }
+.duel .side.p { background: linear-gradient(180deg, var(--par-soft), transparent 70%) } .duel .side.e { background: linear-gradient(180deg, var(--exa-soft), transparent 70%); text-align: right }
+.duel .vs { display: grid; place-items: center; padding: 0 4px; border-inline: 1px dashed var(--line); font: 700 13px var(--display); color: var(--faint) }
+.duel .name { font: 700 18px var(--display); display: flex; align-items: center; gap: 8px } .duel .side.e .name { justify-content: flex-end }
+.duel .stat { display: grid; gap: 1px } .duel .stat b { font: 600 28px/1 var(--mono); letter-spacing: -.02em } .duel .stat span { font-size: 12px; color: var(--muted) }
+.duel .side.p .stat b { color: var(--par-ink) } .duel .side.e .stat b { color: var(--exa-ink) }
+details.prompt { margin-top: 16px; position: relative; z-index: 1 } details.prompt summary { cursor: pointer; font-size: 13px; color: var(--muted) }
+details.prompt div { margin-top: 10px; display: grid; gap: 8px; font-size: 13px; color: var(--muted); max-width: 70ch }
+
+/* diverging scoreboard */
+.dv-head, .dv-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 210px) minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 22px }
+.dv-head { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line) }
+.dv-head .r { text-align: right }
+.dv-row + .dv-row { border-top: 1px solid var(--line) }
+.dv-label { text-align: center } .dv-label b { display: block; font-weight: 600; font-size: 13.5px } .dv-label span { font-size: 11.5px; color: var(--muted); line-height: 1.35; display: block }
+.dv-bar { display: flex; align-items: center; gap: 10px } .dv-bar.p { flex-direction: row-reverse }
+.dv-bar .trk { flex: 1; height: 12px; display: flex; border-radius: 6px; background: var(--sunk); overflow: hidden }
+.dv-bar.p .trk { justify-content: flex-end }
+.dv-bar .fill { height: 100%; border-radius: 6px }
+.dv-bar.p .fill { background: var(--par) } .dv-bar.e .fill { background: var(--exa) }
+.dv-bar .fill.lose { opacity: .35 }
+.dv-bar .v { font: 600 14px var(--mono); min-width: 64px } .dv-bar.p .v { text-align: right } .dv-bar.e .v { text-align: left }
+.dv-bar .v.win::after { content: " ●"; font-size: 9px; vertical-align: 2px }
+.dv-bar.p .v.win { color: var(--par-ink) } .dv-bar.e .v.win { color: var(--exa-ink) }
+@media (max-width: 640px) { .dv-head { display: none } .dv-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 12px 16px } .dv-label { grid-column: 1 / -1; order: -1 } .dv-bar.p { flex-direction: row } .dv-bar.p .trk { justify-content: flex-start } .dv-bar .v { min-width: 0 } }
+
+/* charts */
+.venn svg { width: 100%; height: auto; display: block; max-width: 460px; margin: 0 auto }
+.venn text { font-family: var(--mono) }
+.stackbar { display: flex; height: 26px; border-radius: 7px; overflow: hidden; background: var(--sunk) }
+.stackbar div { display: grid; place-items: center; font: 600 11.5px var(--mono); color: #fff; min-width: 0; white-space: nowrap; overflow: hidden }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted) } .legend span { display: inline-flex; align-items: center; gap: 6px }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block }
+.segs { display: grid; gap: 10px }
+.seg-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: center }
+.seg-row .lbl { font-size: 12.5px; color: var(--muted); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.seg-row .bars { display: grid; gap: 3px }
+.seg-row .b { height: 8px; border-radius: 4px; min-width: 2px } .seg-row .b.p { background: var(--par) } .seg-row .b.e { background: var(--exa) }
+.seg-row .n { font: 500 11px var(--mono); color: var(--muted); margin-left: 6px }
+@media (max-width: 520px) { .seg-row { grid-template-columns: 110px minmax(0, 1fr) } }
+
+/* pipeline */
+.steps { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); overflow-x: auto; padding: 8px 22px 22px }
+.step { position: relative; padding: 18px 14px 0 0; display: grid; gap: 8px; align-content: start }
+.step::before { content: ""; position: absolute; top: 25px; left: 16px; right: 0; height: 2px; background: linear-gradient(90deg, var(--par), var(--exa)); opacity: .35 }
+.step:last-child::before { display: none }
+.step .node { width: 16px; height: 16px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 4px var(--par); position: relative; z-index: 1 }
+.step h3 { font-size: 14px; margin-top: 4px }
+.step .api { display: grid; gap: 5px; font-size: 12px }
+.step .api div { display: flex; gap: 6px; align-items: center }
+.step .meta { font: 500 11.5px var(--mono); color: var(--muted) }
+
+/* toolbar + tables */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--sunk); border: 1px solid var(--line); gap: 2px; flex-wrap: wrap }
+.seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; font: 500 13px var(--body); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08) }
+.seg button:disabled { opacity: .45; cursor: not-allowed }
+.fchip { cursor: pointer; font: inherit }
+.fchip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink) }
+input[type="search"], select { font: 14px var(--body); padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--ink); min-width: 0 }
+input[type="search"] { flex: 1 1 220px; max-width: 340px }
+.count { font: 500 12px var(--mono); color: var(--muted); margin-left: auto }
+.tscroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100% }
+.acc th, .acc td { padding: 12px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle }
+.acc th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap }
+.acc tbody tr { cursor: pointer; transition: background .12s }
+.acc tbody tr:hover { background: var(--sunk) }
+.acc tbody tr:last-child td { border-bottom: 0 }
+.who { display: flex; align-items: center; gap: 11px; min-width: 200px }
+.who b { display: block; font-weight: 600 } .who span { font: 12px var(--mono); color: var(--muted) }
+.found { display: inline-flex; border-radius: 99px; border: 1px solid var(--line); overflow: hidden; font: 600 10.5px var(--mono) }
+.found i { font-style: normal; padding: 2px 7px; color: var(--faint) } .found i.p.on { background: var(--par); color: #fff } .found i.e.on { background: var(--exa); color: #fff }
+.sc { display: flex; align-items: center; gap: 8px; min-width: 104px }
+.sc .mini { width: 46px; height: 5px; border-radius: 3px; background: var(--sunk); overflow: hidden } .sc .mini div { height: 100% }
+.clip { max-width: 260px; color: var(--muted); font-size: 13px }
+
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgb(5 8 15 / .5); backdrop-filter: blur(2px); z-index: 50 }
+aside.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(680px, 100%); background: var(--panel); z-index: 51; display: flex; flex-direction: column;
+  border-left: 1px solid var(--line); box-shadow: -20px 0 60px -20px rgb(0 0 0 / .35); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px) }
+.dhead { padding: 22px 24px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 14px; position: relative }
+.dhead::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--vc, var(--par)) }
+.dhead .row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start }
+.x { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 18px; line-height: 1; flex: none }
+.dbody { overflow-y: auto; padding: 20px 24px 48px; display: grid; gap: 24px; align-content: start }
+.sec-t { display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
+dl.fields { display: grid; grid-template-columns: 140px minmax(0, 1fr); margin: 0; border-top: 1px solid var(--line) }
+dl.fields dt, dl.fields dd { padding: 10px 0; border-bottom: 1px solid var(--line); margin: 0 }
+dl.fields dt { font: 500 11.5px var(--mono); color: var(--muted); padding-right: 12px; padding-top: 12px }
+dl.fields dd { min-width: 0; overflow-wrap: anywhere }
+@media (max-width: 520px) { dl.fields { grid-template-columns: minmax(0, 1fr) } dl.fields dt { border-bottom: 0; padding-bottom: 0 } }
+details.cite { margin-top: 5px } details.cite summary { font-size: 12px; color: var(--muted); cursor: pointer; list-style: none; display: inline-flex; gap: 6px; align-items: center }
+details.cite summary::-webkit-details-marker { display: none }
+details.cite .srcs { margin-top: 8px; display: grid; gap: 8px; font-size: 12.5px; padding: 10px 12px; background: var(--sunk); border-radius: 8px }
+details.cite blockquote { margin: 3px 0 0; padding-left: 9px; border-left: 2px solid var(--line); color: var(--muted) }
+.nf { color: var(--faint); font-style: italic }
+.md { font-size: 14px; line-height: 1.65; overflow-wrap: anywhere }
+.md h1, .md h2, .md h3 { font-size: 15px; margin: 18px 0 6px } .md p, .md ul { margin: 8px 0 } .md table { font-size: 12px } .md td, .md th { border: 1px solid var(--line); padding: 4px 6px }
+.md-box { max-height: 520px; overflow: auto; padding: 16px 18px; background: var(--sunk); border-radius: 10px; border: 1px solid var(--line) }
+.callout { padding: 16px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--sunk); font-size: 14px }
+
+/* timeline */
+.tl { position: relative; display: grid; gap: 12px; padding-left: 26px }
+.tl::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 2px; background: var(--line) }
+.ev { position: relative; padding: 14px 16px; display: grid; gap: 4px }
+.ev::before { content: ""; position: absolute; left: -25px; top: 19px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 3px var(--vc) }
+.ev .t { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.ev .t .d { font: 500 11.5px var(--mono); color: var(--muted); margin-left: auto }
+.ev p { margin: 0 } .ev .why { color: var(--muted); font-size: 13px }
+.empty { padding: 40px 20px; text-align: center; color: var(--muted) }
+
+/* buyer cards */
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 14px }
+.bcard { padding: 16px; display: grid; gap: 12px; cursor: pointer }
+.bcard:hover { border-color: color-mix(in oklab, var(--par) 40%, var(--line)) }
+.bcard .top { display: flex; gap: 10px; align-items: center }
+.bcard .people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px }
+.person { padding: 10px; border-radius: 9px; background: var(--sunk); display: grid; gap: 3px; font-size: 13px; border-top: 3px solid var(--vc); min-width: 0; align-content: start }
+.person b { font-weight: 600 } .person .ttl { font-size: 12px; color: var(--muted) } .person .em { font: 500 11.5px var(--mono); overflow-wrap: anywhere }
+
+/* outreach */
+.mail { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 18px; align-items: start }
+@media (max-width: 700px) { .mail { grid-template-columns: minmax(0, 1fr) } }
+.inbox { max-height: 74vh; overflow-y: auto; padding: 6px }
+.inbox button { display: grid; gap: 3px; width: 100%; text-align: left; border: 0; border-radius: 9px; background: transparent; color: var(--ink); padding: 11px 12px; cursor: pointer; font: inherit }
+.inbox button[aria-current="true"] { background: var(--par-soft) }
+.inbox button:hover:not([aria-current="true"]) { background: var(--sunk) }
+.inbox .r1 { display: flex; justify-content: space-between; gap: 8px; align-items: center }
+.inbox .s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.letter { overflow: hidden }
+.letter .hd { padding: 18px 24px; border-bottom: 1px solid var(--line); display: grid; gap: 7px; font-size: 13.5px; position: relative }
+.letter .hd .k { color: var(--muted); display: inline-block; width: 66px; font: 500 11.5px var(--mono) }
+.stamp { position: absolute; top: 16px; right: 18px; font: 700 11px var(--mono); letter-spacing: .14em; color: var(--warn); border: 1.5px solid var(--warn); padding: 3px 8px; border-radius: 5px; transform: rotate(4deg) }
+.letter .bd { padding: 24px; white-space: pre-wrap; font-size: 15px; line-height: 1.7; max-width: 66ch }
+.letter .ft { padding: 14px 24px; border-top: 1px solid var(--line); background: var(--sunk); font-size: 13px; display: grid; gap: 6px }
+
+/* eval */
+.verdict { padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center }
+@media (max-width: 700px) { .verdict { grid-template-columns: minmax(0, 1fr) } }
+.verdict .big { display: flex; gap: 26px; align-items: baseline; flex-wrap: wrap }
+.verdict .big div { display: grid } .verdict .big b { font: 600 46px/1 var(--mono); letter-spacing: -.03em } .verdict .big span { font-size: 12.5px; color: var(--muted) }
+.fp { font: 500 12px var(--mono); padding: 4px 9px; border-radius: 6px; background: var(--sunk); border: 1px solid var(--line) }
+.rbars { display: grid; gap: 14px; padding: 14px 22px 22px }
+.rb { display: grid; grid-template-columns: 150px minmax(0, 1fr) 54px; gap: 14px; align-items: center }
+.rb .trk { position: relative; height: 14px; background: var(--sunk); border-radius: 7px }
+.rb .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px }
+.rb .rng { position: absolute; top: 50%; height: 2px; background: var(--ink); opacity: .6 }
+.rb .rng::before, .rb .rng::after { content: ""; position: absolute; top: -5px; width: 2px; height: 12px; background: var(--ink) }
+.rb .rng::before { left: 0 } .rb .rng::after { right: 0 }
+@media (max-width: 520px) { .rb { grid-template-columns: 100px minmax(0, 1fr) 44px; gap: 8px } }
+.kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line) }
+.kv div { padding: 16px 20px; border-left: 1px solid var(--line); display: grid; gap: 3px } .kv div:first-child { border-left: 0 }
+.kv b { font: 600 20px var(--mono) } .kv span { font-size: 12px; color: var(--muted) }
+@media (max-width: 760px) { .kv { grid-template-columns: repeat(2, minmax(0, 1fr)) } .kv div:nth-child(3) { border-left: 0 } }
+.heat th, .heat td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; font-size: 13px }
+.heat th { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap }
+.heat td.h { text-align: center; vertical-align: middle; width: 86px }
+.cell { display: inline-grid; place-items: center; width: 44px; height: 28px; border-radius: 6px; font: 600 12px var(--mono) }
+.cell.h3 { background: var(--good); color: #fff } .cell.h2 { background: var(--good-soft); color: var(--good) } .cell.h1 { background: var(--warn-soft); color: var(--warn) } .cell.h0 { background: var(--bad-soft); color: var(--bad) }
+.heat .q b { font-weight: 500 } .heat .q .ans { font-size: 12px; color: var(--muted); margin-top: 4px }
+footer { color: var(--faint); font-size: 12px; max-width: 1180px; margin: 28px auto 0; padding-top: 18px; border-top: 1px solid var(--line) }
+@media (prefers-reduced-motion: no-preference) {
+  .page > * { animation: rise .45s cubic-bezier(.2, .8, .2, 1) both } .page > *:nth-child(2) { animation-delay: .05s } .page > *:nth-child(3) { animation-delay: .1s } .page > *:nth-child(4) { animation-delay: .15s }
+  @keyframes rise { from { transform: translateY(8px); opacity: .5 } }
+  aside.drawer { animation: slide .22s cubic-bezier(.2, .8, .2, 1) } @keyframes slide { from { transform: translateX(28px); opacity: .7 } }
+}
+</style>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><div><b>Prospect Desk</b><small>Financial services</small></div></div>
+    <nav class="side" aria-label="Views" id="nav"></nav>
+    <div class="runcard" id="runcard"></div>
+  </aside>
+  <main><div class="page" id="view"><p class="muted">Loading the run…</p></div><footer id="foot"></footer></main>
+</div>
+<div id="drawer-root"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NF = new Set(["", "not found", "unknown", "n/a", "none", "null"]);
+const found = v => !NF.has(String(v ?? "").trim().toLowerCase());
+const pct = x => x == null ? "–" : Math.round(x * 100) + "%";
+const money = x => x == null ? "–" : "$" + (x < 1 ? x.toFixed(3) : x.toFixed(2));
+const dur = s => s == null ? "–" : s < 90 ? s + "s" : Math.round(s / 60) + " min";
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, "") } catch { return u || "" } };
+const safeUrl = u => /^https?:\/\//i.test(String(u || "")) ? u : null;
+const link = (u, t) => safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t ?? host(u))}</a>` : esc(t ?? u ?? "");
+const nice = s => String(s || "").replaceAll("_", " ");
+const VN = { parallel: "Parallel", exa: "Exa" }, VK = { parallel: "p", exa: "e" }, VC = { parallel: "var(--par)", exa: "var(--exa)" };
+const TYPE = { ai_native_fintech: "AI-native fintech", incumbent_financial_institution: "Established institution", other: "Other" };
+const SIG = { funding: "good", product_launch: "p", leadership_change: "warn", new_team_member: "violet", hiring: "teal", partnership: "e", competitor_mention: "bad" };
+const LABEL = { official_website: "Website", agent_product: "AI product", company_type: "Company type", ai_initiative: "AI initiative",
+  fintech_segment: "Segment", hq_location: "HQ", us_revenue_evidence: "US evidence", web_data_use_case: "Web data use", current_web_provider: "Web provider",
+  latest_funding: "Latest funding", funding_stage: "Stage", ai_eng_hiring: "AI hiring", employee_count_estimate: "Employees",
+  technical_buyer_name: "Technical buyer", technical_buyer_title: "Buyer title", technical_buyer_profile_url: "Buyer profile",
+  backup_contact_name: "Backup contact", backup_contact_title: "Backup title", backup_contact_profile_url: "Backup profile" };
+const ICON = {
+  overview: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', accounts: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  signals: '<path d="M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3"/>',
+  contacts: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M16 5.5a3 3 0 010 5.6M18 14.5c1.4.7 2.3 2.2 2.6 4.5"/>',
+  outreach: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>', eval: '<path d="M5 20V10M12 20V4M19 20v-7"/>' };
+let D = null;
+const ui = { who: "all", type: "all", q: "", sort: "rank", vendor: "parallel", sig: "all", sigType: "all", mail: 0 };
+
+const pick = (a, pref) => a.v[pref] || a.v.parallel || a.v.exa;
+const type = a => String(pick(a, "parallel").fields.company_type || "").toLowerCase();
+function hue(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
+function av(name, size) {
+  const w = String(name || "?").replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean);
+  const t = ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase(), h = hue(name);
+  return `<span class="mono-av" style="background:hsl(${h} 55% var(--mono-l));color:hsl(${h} 55% var(--mono-tl));${size ? `width:${size}px;height:${size}px;font-size:${size / 2.6}px` : ""}">${esc(t)}</span>`;
+}
+function conf(c) {
+  return c === "high" ? '<span class="chip good">high</span>' : c === "medium" ? '<span class="chip warn">medium</span>' : c === "low" ? '<span class="chip bad">low</span>'
+    : c === "unrated" ? '<span class="chip">not rated</span>' : "";
+}
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+/* ---------------- overview */
+function overview() {
+  const P = D.stats.parallel, E = D.stats.exa;
+  const both = D.accounts.filter(a => a.v.parallel && a.v.exa).length;
+  const po = D.accounts.filter(a => a.v.parallel && !a.v.exa).length, eo = D.accounts.filter(a => !a.v.parallel && a.v.exa).length;
+  const inc = s => s.types.incumbent_financial_institution || 0;
+  const confP = P.confidence, confN = confP.high + confP.medium + confP.low;
+  const rows = [
+    ["Accounts kept", `of ${D.icp.match_limit} requested, same clean-up rules`, P.accounts, E.accounts, "n"],
+    ["Established institutions", "banks, insurers, payments, market data", inc(P), inc(E), "n"],
+    ["Fields filled", "of 19 research fields per account", P.fill_rate, E.fill_rate, "pct"],
+    ["Answers with a source", "filled fields linking to a page", P.cite_rate, E.cite_rate, "pct"],
+    ["Confidence-rated answers", "high, medium or low on each field", confN / Math.max(1, P.filled), 0, "pct"],
+    ["Technical buyer named", "share of accounts", P.buyer_rate, E.buyer_rate, "pct"],
+    ["Verified buyer emails", "Apollo, on each vendor's named buyer", P.emails, E.emails, "n"],
+    ["Accounts with trigger events", "first monitor pull, same query", P.signal_accounts, E.signal_accounts, "n"],
+    ["Cost of the run", "list, enrich, briefs, research*", P.cost.total, E.cost.total, "usd"],
+    ["Time to an enriched list", "request to enriched rows", P.time.list_enrich_s, E.time.list_enrich_s, "dur"],
+  ];
+  const fmt = (v, k) => k === "pct" ? pct(v) : k === "usd" ? money(v) : k === "dur" ? dur(v) : (v ?? "–");
+  const lower = k => k === "usd" || k === "dur";
+  const dvRows = rows.map(([l, sub, p, e, k]) => {
+    const mx = Math.max(+p || 0, +e || 0) || 1, tie = fmt(p, k) === fmt(e, k);
+    const pw = !tie && ((+p > +e) !== lower(k)), ew = !tie && !pw;
+    return `<div class="dv-row"><div class="dv-bar p"><div class="trk"><div class="fill ${pw || tie ? "" : "lose"}" style="width:${Math.max(1.5, (+p || 0) / mx * 100)}%"></div></div><span class="v ${pw ? "win" : ""}">${esc(fmt(p, k))}</span></div>
+      <div class="dv-label"><b>${esc(l)}</b><span>${esc(sub)}</span></div>
+      <div class="dv-bar e"><div class="trk"><div class="fill ${ew || tie ? "" : "lose"}" style="width:${Math.max(1.5, (+e || 0) / mx * 100)}%"></div></div><span class="v ${ew ? "win" : ""}">${esc(fmt(e, k))}</span></div></div>`;
+  }).join("");
+  // venn: circle areas follow list sizes; the overlap narrows as the shared share grows
+  const big = Math.max(po + both, eo + both, 1);
+  const rp = 30 + 44 * Math.sqrt((po + both) / big), re = 30 + 44 * Math.sqrt((eo + both) / big);
+  const ov = both / Math.max(1, Math.min(po + both, eo + both)), dd = (rp + re) * (1 - .6 * ov) - 14;
+  const cx = 170, x1 = cx - dd / 2, x2 = cx + dd / 2;
+  const venn = `<svg viewBox="0 0 340 196" role="img" aria-label="${po} only Parallel, ${both} both, ${eo} only Exa">
+    <circle cx="${x1}" cy="90" r="${rp}" fill="var(--par)" fill-opacity=".16" stroke="var(--par)" stroke-width="2"/>
+    <circle cx="${x2}" cy="90" r="${re}" fill="var(--exa)" fill-opacity=".16" stroke="var(--exa)" stroke-width="2"/>
+    <text x="${x1 - rp * .42}" y="97" text-anchor="middle" font-size="24" font-weight="600" fill="var(--par-ink)">${po}</text>
+    <text x="${cx}" y="96" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">${both}</text>
+    <text x="${x2 + re * .42}" y="97" text-anchor="middle" font-size="24" font-weight="600" fill="var(--exa-ink)">${eo}</text>
+    <text x="${x1 - rp * .42}" y="190" text-anchor="middle" font-size="10.5" fill="var(--muted)">only Parallel</text>
+    <text x="${cx}" y="190" text-anchor="middle" font-size="10.5" fill="var(--muted)">both</text>
+    <text x="${x2 + re * .42}" y="190" text-anchor="middle" font-size="10.5" fill="var(--muted)">only Exa</text></svg>`;
+  const mix = s => { const a = s.types.ai_native_fintech || 0, i = inc(s), o = Math.max(0, s.accounts - a - i);
+    return `<div class="stackbar"><div style="flex:${a || .0001};background:var(--teal)">${a || ""}</div><div style="flex:${i || .0001};background:var(--violet)">${i || ""}</div><div style="flex:${o || .0001};background:var(--faint)">${o > 2 ? o : ""}</div></div>` };
+  const segs = {};
+  for (const a of D.accounts) for (const v of ["parallel", "exa"]) { const s = a.v[v]?.fields?.fintech_segment; if (found(s)) { segs[s] ??= { parallel: 0, exa: 0 }; segs[s][v]++ } }
+  const segList = Object.entries(segs).sort((x, y) => (y[1].parallel + y[1].exa) - (x[1].parallel + x[1].exa)).slice(0, 8);
+  const segMax = Math.max(1, ...segList.flatMap(([, c]) => [c.parallel, c.exa]));
+  const steps = [
+    ["Build the list", "FindAll core · 100", "Websets · 100", `${dur(P.time.list_enrich_s)} · ${dur(E.time.list_enrich_s)}`],
+    ["Enrich 19 fields", "Task core + Basis", "Websets enrichments", `${money(P.cost.list_enrich)} · ${money(E.cost.list_enrich)}*`],
+    ["Verify provider", "Search + Extract", "no equivalent step", `${money(P.cost.verify)}`],
+    ["Briefs · top 10", "Task core", "Agent low", `${money(P.cost.briefs)} · ${money(E.cost.briefs)}`],
+    ["Deep research · top 3", "Task pro", "Agent medium", `${money(P.cost.deep_research)} · ${money(E.cost.deep_research)}`],
+    ["Trigger events", "Monitor · daily", "Monitors · daily", `${money(P.cost.monitors_per_day)} · ${money(E.cost.monitors_per_day)} /day`],
+  ];
+  const ev = D.eval?.results?.results || [];
+  const bp = ev.filter(r => r.config.startsWith("parallel")).sort((a, b) => b.accuracy - a.accuracy)[0], bo = ev.filter(r => !r.config.startsWith("parallel")).sort((a, b) => b.accuracy - a.accuracy)[0];
+  return `
+  <section class="card hero">
+    <div style="position:relative;z-index:1">
+      <span class="eyebrow">Live run · ${esc(D.generated)}</span>
+      <h1 style="margin-top:14px">One ICP. Two engines.<br><span class="p">Parallel</span> vs <span class="e">Exa</span>.</h1>
+      <p class="lede">AI-native fintechs, plus banks, trading firms, insurers and payments companies that have deployed AI agents or agentic search. US-headquartered or earning significant US revenue. ${D.icp.match_limit} matches requested from each vendor with the same prompt.</p>
+      <details class="prompt"><summary>Prompt and criteria sent to both vendors</summary><div><p style="margin:0">${esc(D.icp.objective)}</p>${D.icp.conditions.map(c => `<p style="margin:0"><b style="color:var(--ink)">${esc(nice(c.name))}</b>: ${esc(c.text)}</p>`).join("")}</div></details>
+    </div>
+    <div class="duel">
+      <div class="side p"><div class="name"><span class="dot p"></span>Parallel</div>
+        <div class="stat"><b>${P.accounts}</b><span>accounts kept</span></div><div class="stat"><b>${pct(P.fill_rate)}</b><span>fields filled</span></div><div class="stat"><b>${inc(P)}</b><span>established institutions</span></div>${bp ? `<div class="stat"><b>${pct(bp.accuracy)}</b><span>search eval recall</span></div>` : ""}</div>
+      <div class="vs">VS</div>
+      <div class="side e"><div class="name">Exa<span class="dot e"></span></div>
+        <div class="stat"><b>${E.accounts}</b><span>accounts kept</span></div><div class="stat"><b>${pct(E.fill_rate)}</b><span>fields filled</span></div><div class="stat"><b>${inc(E)}</b><span>established institutions</span></div>${bo ? `<div class="stat"><b>${pct(bo.accuracy)}</b><span>search eval recall</span></div>` : ""}</div>
+    </div>
+  </section>
+
+  <section class="card"><div class="card-h"><h2>Head to head</h2><p class="small muted" style="margin:0">Same prompt, criteria, field descriptions, clean-up and scoring. Each vendor called the way its docs recommend. A dot marks the lead.</p></div>
+    <div style="margin-top:12px"><div class="dv-head"><span class="r">Parallel</span><span style="text-align:center">Measure</span><span>Exa</span></div>${dvRows}</div>
+    <p class="small muted" style="margin:0;padding:4px 22px 18px">* Exa cost excludes Websets enrichment columns, which Exa does not report per webset.</p></section>
+
+  <section class="cols">
+    <div class="card pad c5 venn"><h2>Who found whom</h2><p class="small muted" style="margin:4px 0 10px">Matched on company domain. Same prompt, very different lists.</p>${venn}
+      <p class="small" style="margin:10px 0 0"><a href="#accounts" data-who="parallel">Only-Parallel accounts</a> · <a href="#accounts" data-who="both">Both</a> · <a href="#accounts" data-who="exa">Only-Exa accounts</a></p></div>
+    <div class="card pad c7" style="display:grid;gap:20px;align-content:start"><div><h2>What each list is made of</h2><p class="small muted" style="margin:4px 0 0">Company type and segment, from the same enrichment fields.</p></div>
+      <div style="display:grid;gap:10px"><div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center"><span class="small"><span class="dot p"></span> Parallel</span>${mix(P)}</div>
+        <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center"><span class="small"><span class="dot e"></span> Exa</span>${mix(E)}</div>
+        <div class="legend"><span><i class="sw" style="background:var(--teal)"></i>AI-native fintech</span><span><i class="sw" style="background:var(--violet)"></i>Established institution</span><span><i class="sw" style="background:var(--faint)"></i>Other or unknown</span></div></div>
+      <div class="segs">${segList.map(([s, c]) => `<div class="seg-row"><span class="lbl" title="${esc(nice(s))}">${esc(nice(s))}</span><div class="bars">
+        <div style="display:flex;align-items:center"><div class="b p" style="width:${c.parallel / segMax * 88}%"></div><span class="n">${c.parallel}</span></div>
+        <div style="display:flex;align-items:center"><div class="b e" style="width:${c.exa / segMax * 88}%"></div><span class="n">${c.exa}</span></div></div></div>`).join("")}</div></div>
+  </section>
+
+  <section class="card"><div class="card-h"><h2>The pipeline</h2><p class="small muted" style="margin:0">Each step, the API that ran it on each side, and time or cost (Parallel · Exa).</p></div>
+    <div class="steps">${steps.map(([t, p, e, m]) => `<div class="step"><span class="node"></span><h3>${esc(t)}</h3><div class="api"><div><span class="dot p"></span>${esc(p)}</div><div><span class="dot e"></span>${esc(e)}</div></div><span class="meta">${esc(m)}</span></div>`).join("")}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 22px 20px"><span class="small muted">Then, for the top accounts:</span>
+      <a class="chip" href="#contacts">Apollo verified emails</a><a class="chip p" href="#outreach">Task API outreach drafts → Gmail</a><a class="chip" href="#eval">Buyer-run search eval</a></div></section>`;
+}
+
+/* ---------------- accounts */
+function filtered() {
+  const q = ui.q.trim().toLowerCase();
+  const rows = D.accounts.filter(a => {
+    if (ui.who === "both" && !(a.v.parallel && a.v.exa)) return false;
+    if (ui.who === "parallel" && !(a.v.parallel && !a.v.exa)) return false;
+    if (ui.who === "exa" && !(a.v.exa && !a.v.parallel)) return false;
+    if (ui.type !== "all" && type(a) !== ui.type) return false;
+    if (q && !(a.name + " " + a.domain + " " + JSON.stringify(pick(a, "parallel").fields)).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const best = a => Math.max(a.v.parallel?.score ?? -1, a.v.exa?.score ?? -1);
+  if (ui.sort === "score") rows.sort((x, y) => best(y) - best(x));
+  if (ui.sort === "name") rows.sort((x, y) => x.name.localeCompare(y.name));
+  return rows;
+}
+const scoreCell = (r, v) => r ? `<div class="sc"><span class="tier ${r.tier}">${r.tier}</span><span class="mini"><div style="width:${r.score}%;background:${VC[v]}"></div></span><span class="num small muted">${Math.round(r.score)}</span></div>` : '<span class="muted">–</span>';
+function accounts() {
+  const rows = filtered();
+  const tr = rows.map(a => {
+    const f = pick(a, "parallel").fields, t = type(a);
+    return `<tr tabindex="0" data-id="${esc(a.id)}"><td><div class="who">${av(a.name)}<div><b>${esc(a.name)}</b><span>${esc(a.domain)}</span></div></div></td>
+      <td><span class="found"><i class="p ${a.v.parallel ? "on" : ""}">P</i><i class="e ${a.v.exa ? "on" : ""}">E</i></span></td>
+      <td>${scoreCell(a.v.parallel, "parallel")}</td><td>${scoreCell(a.v.exa, "exa")}</td>
+      <td><span class="chip ${t === "incumbent_financial_institution" ? "violet" : t === "ai_native_fintech" ? "teal" : ""}">${esc(TYPE[t] || "Unknown")}</span></td>
+      <td class="clip" style="text-transform:capitalize">${esc(nice(f.fintech_segment))}</td>
+      <td class="clip">${found(f.current_web_provider) ? esc(f.current_web_provider) : "–"}</td>
+      <td class="clip">${found(f.technical_buyer_name) ? `<b style="color:var(--ink);font-weight:500">${esc(f.technical_buyer_name)}</b><div class="small">${esc(f.technical_buyer_title || "")}</div>` : "–"}</td></tr>`;
+  }).join("");
+  const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-${k}="${v}" aria-pressed="${ui[k] === v}">${l}</button>`).join("")}</div>`;
+  return `<section><span class="eyebrow">${D.accounts.length} companies · both vendors</span><h1 style="margin-top:10px">Accounts</h1><p class="lede">One row per company. Open a row to compare what each vendor returned, with sources, confidence, the brief and deep research.</p></section>
+    <div class="toolbar">${seg("who", [["all", "All"], ["both", "Both"], ["parallel", '<span class="dot p"></span>Only Parallel'], ["exa", '<span class="dot e"></span>Only Exa']])}
+      <select id="f-type" aria-label="Company type"><option value="all">All company types</option>${Object.entries(TYPE).map(([k, v]) => `<option value="${k}" ${ui.type === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+      <select id="f-sort" aria-label="Sort"><option value="rank" ${ui.sort === "rank" ? "selected" : ""}>Sort: rank</option><option value="score" ${ui.sort === "score" ? "selected" : ""}>Sort: best score</option><option value="name" ${ui.sort === "name" ? "selected" : ""}>Sort: name</option></select>
+      <input type="search" id="f-q" placeholder="Search company, product, provider" value="${esc(ui.q)}"><span class="count">${rows.length} shown</span></div>
+    <section class="card tscroll"><table class="acc"><thead><tr><th>Company</th><th>Found</th><th>Parallel score</th><th>Exa score</th><th>Type</th><th>Segment</th><th>Web provider</th><th>Technical buyer</th></tr></thead>
+      <tbody>${tr || `<tr><td colspan="8" class="empty">No accounts match these filters.</td></tr>`}</tbody></table></section>`;
+}
+
+function fieldRow(k, v, b) {
+  const val = !found(v) ? '<span class="nf">Not found</span>' : /_url$|official_website/.test(k) ? link(v) : esc(/segment|use_case|company_type|industry/.test(k) ? nice(v) : v);
+  const srcs = (b?.s || []).filter(s => safeUrl(s.u));
+  const cite = found(v) && (srcs.length || b?.r) ? `<details class="cite"><summary>${conf(b?.c)} ${srcs.length} source${srcs.length === 1 ? "" : "s"} ›</summary><div class="srcs">
+      ${b?.r ? `<div class="muted">${esc(b.r)}</div>` : ""}${srcs.map(s => `<div>${link(s.u, s.t || host(s.u))}${s.x ? `<blockquote>${esc(s.x)}</blockquote>` : ""}</div>`).join("")}</div></details>`
+    : found(v) ? `<div class="small muted" style="margin-top:4px">${conf(b?.c)} no source returned</div>` : "";
+  return `<dt>${esc(LABEL[k] || k)}</dt><dd>${val}${cite}</dd>`;
+}
+function md(s) { try { return DOMPurify.sanitize(marked.parse(String(s || ""))) } catch { return `<pre>${esc(s)}</pre>` } }
+function drawer(id) {
+  const a = D.accounts.find(x => x.id === id);
+  if (!a) return closeDrawer();
+  if (!a.v[ui.vendor]) ui.vendor = a.v.parallel ? "parallel" : "exa";
+  const r = a.v[ui.vendor];
+  const order = Object.keys(LABEL).filter(k => k in r.fields);
+  const b = r.brief, dp = r.deep;
+  $("#drawer-root").innerHTML = `<div class="scrim" data-close></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(a.name)}">
+    <div class="dhead" style="--vc:${VC[ui.vendor]}"><div class="row"><div style="display:flex;gap:12px;align-items:center">${av(a.name, 46)}<div><span class="eyebrow">${esc(TYPE[type(a)] || "Account")}</span><h2 style="margin-top:4px;font-size:22px">${esc(a.name)}</h2>
+      <div class="small">${link("https://" + a.domain, a.domain)}</div></div></div><button class="x" data-close aria-label="Close">×</button></div>
+      <div class="toolbar"><div class="seg" role="group">${["parallel", "exa"].map(v => `<button data-vendor="${v}" aria-pressed="${ui.vendor === v}" ${a.v[v] ? "" : "disabled"}><span class="dot ${a.v[v] ? VK[v] : "off"}"></span>${VN[v]}${a.v[v] ? ` · #${a.v[v].rank}` : " · not found"}</button>`).join("")}</div>
+      <span class="tier ${r.tier}">${r.tier}</span><span class="num small muted">score ${Math.round(r.score)}/100</span></div></div>
+    <div class="dbody">
+      ${r.email ? `<section class="callout" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chip good">verified</span><b>${esc(r.fields.technical_buyer_name)}</b><span class="num">${esc(r.email.address)}</span><span class="small muted">via Apollo</span></section>` : ""}
+      <section><div class="sec-t"><h3>Research fields</h3><span class="small muted">${order.filter(k => found(r.fields[k])).length}/${order.length} filled</span></div><dl class="fields">${order.map(k => fieldRow(k, r.fields[k], r.basis[k])).join("")}</dl></section>
+      ${r.provider_check?.length ? `<section><div class="sec-t"><h3>Web provider, verified</h3><span class="chip p">Search + Extract</span></div>${r.provider_check.map(x => `<p class="small" style="margin:6px 0"><span class="chip p">${esc(x.provider)}</span> “${esc(x.quote)}” ${link(x.url)}</p>`).join("")}</section>` : ""}
+      ${b ? `<section><div class="sec-t"><h3>Account brief</h3></div><dl class="fields">
+        <dt>Why now</dt><dd>${esc(b.why_now)}</dd><dt>Angle</dt><dd>${esc(b.parallel_angle)}</dd><dt>Objection</dt><dd>${esc(b.likely_objection)}</dd>
+        <dt>Discovery</dt><dd>${String(b.discovery_questions || "").split("|").map(q => esc(q.trim())).filter(Boolean).join("<br>")}</dd></dl></section>` : ""}
+      ${dp && dp.md ? `<section><div class="sec-t"><h3>Deep research</h3><span class="small muted">${dp.sources.length} sources${dp.seconds ? " · " + dur(dp.seconds) : ""}${dp.cost != null ? " · " + money(dp.cost) : ""}</span></div><div class="md md-box">${md(dp.md)}</div></section>` : ""}
+      <section><div class="sec-t"><h3>Trigger events</h3><span class="small muted">${r.signals.length}</span></div>${r.signals.length ? `<div class="tl">${r.signals.map(s => evRow(s, a, ui.vendor, true)).join("")}</div>` : '<p class="muted small">None found in the first monitor run.</p>'}</section>
+    </div></aside>`;
+  $(".drawer .x").focus();
+}
+function closeDrawer() { $("#drawer-root").innerHTML = ""; if (location.hash.startsWith("#a-")) history.replaceState(null, "", "#accounts") }
+
+/* ---------------- signals */
+function allEvents() {
+  const out = [];
+  for (const a of D.accounts) for (const v of ["parallel", "exa"]) for (const s of a.v[v]?.signals || []) out.push({ s, a, v });
+  return out;
+}
+function evRow(s, a, v, compact) {
+  const t = s.signal_type || "other", src = (s.src || []).filter(safeUrl);
+  return `<div class="card ev" style="--vc:${VC[v]}"><div class="t">${compact ? "" : `<span class="chip ${VK[v]}">${VN[v]}</span><b>${esc(a.name)}</b>`}<span class="chip ${SIG[t] || ""}">${esc(nice(t))}</span>${s.person_name ? `<span class="small">${esc(s.person_name)}${s.person_title ? ", " + esc(s.person_title) : ""}</span>` : ""}<span class="d">${esc(String(s.date || "").slice(0, 10))}</span></div>
+    <p>${esc(s.summary)}</p>${s.why_it_matters ? `<p class="why">${esc(s.why_it_matters)}</p>` : ""}${src.length ? `<p class="small">${src.map(u => link(u)).join(" · ")}</p>` : ""}</div>`;
+}
+function signals() {
+  const all = allEvents();
+  const types = [...new Set(all.map(x => x.s.signal_type || "other"))].sort();
+  const ev = all.filter(x => (ui.sig === "all" || x.v === ui.sig) && (ui.sigType === "all" || (x.s.signal_type || "other") === ui.sigType));
+  const n = v => all.filter(x => x.v === v).length;
+  const tchips = [["all", "All types", all.length]].concat(types.map(t => [t, nice(t), all.filter(x => (x.s.signal_type || "other") === t).length]));
+  return `<section><span class="eyebrow">Monitor · daily · same query and schema</span><h1 style="margin-top:10px">Trigger events</h1><p class="lede">One monitor per account on each side. These are the events from the first pull. Each has a type, a summary, why it matters for a sale, and its sources.</p></section>
+    <section class="card pad" style="display:grid;gap:14px"><div class="toolbar"><div class="seg" role="group">${[["all", "Both vendors"], ["parallel", `<span class="dot p"></span>Parallel · ${n("parallel")}`], ["exa", `<span class="dot e"></span>Exa · ${n("exa")}`]].map(([v, l]) => `<button data-sig="${v}" aria-pressed="${ui.sig === v}">${l}</button>`).join("")}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${tchips.map(([t, l, c]) => `<button class="chip fchip ${t === "all" ? "" : SIG[t] || ""}" data-sigtype="${t}" aria-pressed="${ui.sigType === t}">${esc(l)} <span class="num">${c}</span></button>`).join("")}</div></section>
+    <div class="tl">${ev.slice(0, 200).map(x => evRow(x.s, x.a, x.v)).join("") || '<div class="card empty">No events match.</div>'}</div>
+    ${ev.length > 200 ? `<p class="small muted">Showing 200 of ${ev.length}. Filter by vendor or type to see the rest.</p>` : ""}`;
+}
+
+/* ---------------- buyers */
+function contacts() {
+  const rows = D.accounts.filter(a => Object.values(a.v).some(r => found(r.fields.technical_buyer_name)));
+  const person = (r, v) => !r ? `<div class="person" style="--vc:var(--line)"><span class="nf">not found by ${VN[v]}</span></div>` : !found(r.fields.technical_buyer_name) ? `<div class="person" style="--vc:${VC[v]}"><span class="nf">no buyer named</span></div>`
+    : `<div class="person" style="--vc:${VC[v]}"><b>${esc(r.fields.technical_buyer_name)}</b><span class="ttl">${esc(r.fields.technical_buyer_title || "")}</span>
+       ${r.email ? `<span class="em" style="color:var(--good)">✓ ${esc(r.email.address)}</span>` : '<span class="small muted">no verified email</span>'}</div>`;
+  const same = a => a.v.parallel && a.v.exa && found(a.v.parallel.fields.technical_buyer_name) && String(a.v.parallel.fields.technical_buyer_name).toLowerCase() === String(a.v.exa.fields.technical_buyer_name).toLowerCase();
+  const withEmail = rows.filter(a => Object.values(a.v).some(r => r.email));
+  const ordered = withEmail.concat(rows.filter(a => !withEmail.includes(a)));
+  return `<section><span class="eyebrow">Public sources + Apollo · emails only</span><h1 style="margin-top:10px">Buyers</h1><p class="lede">The technical buyer each vendor named from public sources, and the verified work email Apollo found for that person.${D.share ? " Emails are masked on this shared copy." : ""}</p></section>
+    <div class="toolbar"><span class="chip">${rows.length} accounts with a named buyer</span><span class="chip good">${withEmail.length} with a verified email</span></div>
+    <div class="bgrid">${ordered.map(a => `<article class="card bcard" tabindex="0" data-id="${esc(a.id)}"><div class="top">${av(a.name)}<div style="min-width:0"><b>${esc(a.name)}</b><div class="small muted">${esc(a.domain)}</div></div>
+      <span style="margin-left:auto">${a.v.parallel && a.v.exa ? (same(a) ? '<span class="chip good">same person</span>' : '<span class="chip warn">differs</span>') : ""}</span></div>
+      <div class="people">${person(a.v.parallel, "parallel")}${person(a.v.exa, "exa")}</div></article>`).join("")}</div>`;
+}
+
+/* ---------------- outreach */
+function outreach() {
+  const O = D.outreach || [];
+  if (!O.length) return `<section><h1>Outreach</h1></section><div class="card empty">No drafts yet.</div>`;
+  const i = Math.min(ui.mail || 0, O.length - 1), d = O[i];
+  const saved = O.filter(x => x.gmail_draft_id).length, withTo = O.filter(x => x.to_email).length;
+  const hookSrc = [...new Set([d.hook_source_url, ...(d.hook_citations || [])].filter(safeUrl))];
+  return `<section><span class="eyebrow">Task API agent · drafts only</span><h1 style="margin-top:10px">Outreach</h1><p class="lede">An agent on Parallel's Task API writes a first email to the technical buyer at each of the top ${O.length} accounts. Each opens with a dated, public fact and returns the page it came from, so a person checks it before anything is sent.</p></section>
+    <div class="toolbar"><span class="chip good">${saved} saved as Gmail drafts</span><span class="chip">${withTo} with a verified recipient</span><span class="chip warn">0 sent</span></div>
+    <div class="mail"><div class="card inbox" role="list">${O.map((x, j) => `<button role="listitem" data-mail="${j}" aria-current="${j === i}"><span class="r1"><b>${esc(x.account)}</b><span class="tier ${x.tier}">${x.tier}</span></span><span class="s">${esc(x.subject)}</span><span class="s">${esc(x.to_name || "")}${x.to_title ? " · " + esc(x.to_title) : ""}</span></button>`).join("")}</div>
+      <article class="card letter"><div class="hd"><span class="stamp">DRAFT</span>
+        <div><span class="k">To</span>${esc(d.to_name)}${d.to_title ? `, <span class="muted">${esc(d.to_title)}</span>` : ""} ${d.to_email ? `<span class="num small">&lt;${esc(d.to_email)}&gt;</span>` : '<span class="small muted">(no verified email: recipient left blank)</span>'}</div>
+        <div><span class="k">Subject</span><b>${esc(d.subject)}</b></div>
+        <div><span class="k">Account</span>#${d.rank} ${esc(d.account)} ${d.gmail_draft_id ? '<span class="chip good">in Gmail drafts</span>' : '<span class="chip">not saved to Gmail</span>'}</div></div>
+        <div class="bd">${esc(d.body)}</div>
+        <div class="ft"><div><b>Hook</b> ${conf(d.hook_confidence)} ${esc(d.hook)}</div><div>${hookSrc.map(u => link(u)).join(" · ") || '<span class="muted">no source returned</span>'}</div></div>
+      </article></div>`;
+}
+
+/* ---------------- eval */
+function evalView() {
+  const E = D.eval;
+  if (!E) return `<section><h1>Search eval</h1></section><div class="card empty">The eval kit has not been created for this run yet.</div>`;
+  const res = E.results;
+  const head = `<section><span class="eyebrow">Harness kit · ${esc(E.name)} · run by the buyer</span><h1 style="margin-top:10px">Parallel Search vs Exa Search</h1>
+    <p class="lede">The buyer's own eval: ${E.questions.length} questions the buyer answered and locked, only the question text as input, ${E.settings.results_per_query} results each, ${E.settings.repeats} repeats. Exa is called with highlights, the way its docs recommend.</p></section>`;
+  const chips = `<div class="toolbar">${E.locked ? `<span class="small muted">Locked fingerprint</span><span class="fp">${esc(E.locked)}</span>` : '<span class="chip warn">not locked yet</span>'}${(E.settings.setups || []).map(s => `<span class="chip ${s.startsWith("parallel") ? "p" : "e"}">${esc(s)}</span>`).join("")}</div>`;
+  if (!res) {
+    const ans = E.questions.filter(q => q.answered).length;
+    return head + chips + `<div class="callout"><b>Waiting on the buyer's answers.</b> ${ans} of ${E.questions.length} answered.</div>
+      <section class="card">${E.questions.map((q, i) => `<div style="display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)"><span class="num muted">${String(i + 1).padStart(2, "0")}</span><span>${esc(q.q)}</span><span class="chip">${q.recent ? "recent" : "stable"}</span></div>`).join("")}</section>`;
+  }
+  const rows = (res.results || []).slice().sort((a, b) => b.accuracy - a.accuracy || a.config.localeCompare(b.config));
+  const g = res.head_to_head?.gap, h = res.head_to_head || {};
+  const bp = rows.find(r => r.config.startsWith("parallel")), bo = rows.find(r => !r.config.startsWith("parallel"));
+  const verdict = g ? (g.clear ? (g.diff > 0 ? `<span class="chip p">Parallel clearly ahead</span>` : `<span class="chip e">Exa clearly ahead</span>`) : `<span class="chip warn">Too close to call on ${E.questions.length} questions</span>`) : "";
+  const setups = rows.map(r => r.config);
+  const per = res.per_question || {};
+  const cell = x => x == null ? "–" : `<span class="cell h${Math.round(x * 3)}">${Math.round(x * 3)}/3</span>`;
+  return head + chips + `
+    <section class="card verdict"><div style="display:grid;gap:14px"><span class="eyebrow">Best of each vendor · recall@${E.settings.results_per_query}</span>
+      <div class="big"><div><b style="color:var(--par-ink)">${pct(bp?.accuracy)}</b><span>${esc(bp?.config || "")}</span></div><div><b style="color:var(--exa-ink)">${pct(bo?.accuracy)}</b><span>${esc(bo?.config || "")}</span></div></div>
+      <p class="small muted" style="margin:0">${g ? `Gap ${g.diff >= 0 ? "+" : ""}${Math.round(g.diff * 100)} points; 95% range ${Math.round(g.lo * 100)} to ${Math.round(g.hi * 100)} (paired bootstrap over questions). ` : ""}Question by question: Parallel ahead on ${(h.wins || []).length}, tied on ${(h.ties || []).length}, behind on ${(h.losses || []).length}.</p></div>
+      <div>${verdict}</div></section>
+    <section class="card"><div class="card-h"><h2>Recall by setup</h2><p class="small muted" style="margin:0">Bar: share of questions whose gold answer appears in a returned passage. Whisker: 95% range.</p></div>
+      <div class="rbars">${rows.map(r => { const v = r.config.startsWith("parallel") ? "par" : "exa", rg = r.range95; return `<div class="rb"><span class="small"><span class="dot ${v === "par" ? "p" : "e"}"></span> ${esc(r.config)}</span>
+        <div class="trk"><div class="fill" style="width:${r.accuracy * 100}%;background:var(--${v})"></div>${rg ? `<div class="rng" style="left:${rg[0] * 100}%;width:${Math.max(.5, (rg[1] - rg[0]) * 100)}%"></div>` : ""}</div><b class="num">${pct(r.accuracy)}</b></div>` }).join("")}</div>
+      <div class="kv">${rows.slice(0, 4).map(r => `<div><span>${esc(r.config)}</span><b>${r.cost_per_correct != null ? money(r.cost_per_correct) : "–"}</b><span>per correct answer · ${r.p50_s?.toFixed(2)}s p50 · ~${r.tokens_p50 ?? "–"} tokens read</span></div>`).join("")}</div></section>
+    <section class="card tscroll"><div class="card-h" style="padding-bottom:12px"><h2>Question by question</h2><p class="small muted" style="margin:0">Hits out of ${E.settings.repeats} repeats. The buyer's gold answer and its source sit under each question.</p></div>
+      <table class="heat"><thead><tr><th>Question</th>${setups.map(s => `<th style="text-align:center">${esc(s.replace("parallel:", "P · "))}</th>`).join("")}</tr></thead><tbody>
+      ${E.questions.map(q => `<tr><td class="q"><b>${esc(q.q)}</b> <span class="chip" style="margin-left:4px">${q.recent ? "recent" : "stable"}</span><div class="ans">Gold: ${esc(q.a || "")}${q.src ? " · " + link(q.src, "source") : ""}</div></td>${setups.map(s => `<td class="h">${cell((per[q.id] || {})[s])}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></section>`;
+}
+
+/* ---------------- routing */
+const VIEWS = { overview, accounts, signals, contacts, outreach, eval: evalView };
+const NAV = [["overview", "Overview"], ["accounts", "Accounts"], ["signals", "Trigger events"], ["contacts", "Buyers"], ["outreach", "Outreach"], ["eval", "Search eval"]];
+function navCounts() {
+  return { accounts: D.accounts.length, signals: allEvents().length, contacts: D.accounts.filter(a => Object.values(a.v).some(r => found(r.fields.technical_buyer_name))).length,
+    outreach: (D.outreach || []).length, eval: D.eval?.results ? "done" : D.eval ? "ready" : "" };
+}
+function render() {
+  let h = location.hash.slice(1) || "overview", open = null;
+  if (h.startsWith("a-")) { open = h.slice(2); h = "accounts" }
+  if (!VIEWS[h]) h = "overview";
+  const c = navCounts();
+  $("#nav").innerHTML = NAV.map(([k, l]) => `<a href="#${k}" aria-current="${k === h ? "page" : "false"}">${svg(k)}<span>${l}</span>${c[k] != null && c[k] !== "" ? `<span class="ct">${c[k]}</span>` : ""}</a>`).join("");
+  $("#view").innerHTML = VIEWS[h]();
+  if (open) drawer(open); else $("#drawer-root").innerHTML = "";
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-who],[data-sig],[data-sigtype],[data-vendor],[data-close],[data-mail],[data-id]");
+  if (!t) return;
+  if (t.dataset.close !== undefined) return closeDrawer();
+  if (t.dataset.mail) { ui.mail = +t.dataset.mail; return render() }
+  if (t.dataset.vendor) { ui.vendor = t.dataset.vendor; return drawer(location.hash.slice(3)) }
+  if (t.dataset.who) { ui.who = t.dataset.who; if (location.hash !== "#accounts") { e.preventDefault(); location.hash = "accounts" } else render(); return }
+  if (t.dataset.sig) { ui.sig = t.dataset.sig; return render() }
+  if (t.dataset.sigtype) { ui.sigType = t.dataset.sigtype; return render() }
+  if (t.dataset.id) location.hash = "a-" + t.dataset.id;
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeDrawer();
+  if (e.key === "Enter" && e.target.matches("[data-id]")) location.hash = "a-" + e.target.dataset.id;
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "f-q") { ui.q = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#f-q"); i.focus(); i.setSelectionRange(pos, pos) }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "f-type") { ui.type = e.target.value; render() }
+  if (e.target.id === "f-sort") { ui.sort = e.target.value; render() }
+});
+window.addEventListener("hashchange", () => { render(); if (!location.hash.startsWith("#a-")) window.scrollTo(0, 0) });
+fetch("data.json").then(r => r.json()).then(d => {
+  D = d;
+  const P = d.stats.parallel, E = d.stats.exa;
+  $("#runcard").innerHTML = `<span class="live">Live data</span><div class="row"><span>Run</span><b>${esc(d.generated.slice(0, 10))}</b></div>
+    <div class="row"><span><span class="dot p"></span> Parallel</span><b>${money(P.cost.total)}</b></div><div class="row"><span><span class="dot e"></span> Exa*</span><b>${money(E.cost.total)}</b></div>
+    <div class="row"><span>Eval lock</span><b>${esc(d.eval?.locked || "–")}</b></div>`;
+  $("#foot").innerHTML = `Generated ${esc(d.generated)} from live API runs. Parallel: FindAll, Task API, Search, Extract, Monitor. Exa: Websets, Agent, Monitors. Contacts: Apollo (verified emails only). Built with parallel-gtm-engine.`;
+  render();
+}).catch(err => { $("#view").innerHTML = `<div class="card empty">Could not load data.json (${esc(err.message)}). Serve this folder over HTTP.</div>` });
+</script>

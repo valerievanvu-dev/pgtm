@@ -202,6 +202,28 @@ to check the setup, so a preview run with several conditions often returns 0-2 m
 Research on `pro` costs $100 per 1,000 runs (3 runs per pipeline by default; see `config/pricing.yaml`). Set `generator: preview` and `match_limit: 10` for a cheap
 first pass, and check the pricing page before quoting numbers.
 
+## Demo: Parallel vs Exa on one ICP
+
+A named workspace keeps a demo apart from earlier runs: `--workspace finserv` reads
+`config/icp.finserv.yaml` and writes to `out/finserv/`.
+
+```bash
+pgtm --workspace finserv run                 # Parallel: FindAll (100) → enrich → verify → monitors → briefs → deep research
+pgtm --workspace finserv exa                 # the same steps on Exa: Websets → enrichments → Agent briefs/research → Monitors
+pgtm --workspace finserv outreach --top 25   # Task API drafts a first email per top account (drafts only, never sent)
+pgtm --workspace finserv evalplan --top 1 && pgtm --workspace finserv kit init --plan out/finserv/evalplans/<slug>
+pgtm --workspace finserv app                 # out/finserv/app/: one page, both vendors side by side (serve over HTTP)
+pgtm --workspace finserv app --share         # same page with every email masked, for a link that leaves your machine
+```
+
+- **Same inputs for both vendors:** the same prompt, criteria, 19 field descriptions, clean-up and scoring
+  rules. Briefs and deep research run at the same list price per call (Task `core` = Exa Agent `low`,
+  Task `pro` = Exa Agent `medium`). Exa returns no confidence on Websets fields, so they score at full weight.
+- **Exa Monitors** only deliver to a public HTTPS webhook; the run is triggered once and read back through
+  the API (`exa.monitor_webhook` in the config is a no-store endpoint).
+- **Contacts:** buyer names come from each vendor; work emails come from Apollo (verified only, emails only)
+  and are saved to `out/finserv/contacts_emails.csv`.
+
 ## Slack alerts
 
 1. In Slack, create an app with an [Incoming Webhook](https://api.slack.com/messaging/webhooks)
