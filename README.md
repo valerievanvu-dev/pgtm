@@ -1,27 +1,83 @@
 # parallel-gtm-engine
 
-An AI-native prospecting engine and a proof-of-concept (PoC) scorecard, both built on
-[Parallel](https://parallel.ai)'s web APIs. It finds companies that need live web data,
-enriches and ranks them with cited evidence, watches them for buying signals, and writes
-a brief for each top account. The scorecard is the evaluation I'd run with a customer
-before they commit spend.
+A go-to-market engine built on [Parallel](https://parallel.ai)'s web APIs, and the eval harness a
+buyer would use to judge it. Point it at an ideal customer profile and it finds the companies,
+researches them with cited evidence, ranks them, watches them for buying signals, names the
+buyer, drafts the first email, and sets up a fair, buyer-run comparison against a competitor.
 
-Try it without an API key: `pgtm --demo run` uses fictional companies on the reserved
-`.example` domain.
+Everything a vendor receives lives in one YAML file, so a seller can retarget it at a new
+segment without touching code. Try it with no API key: `pgtm --demo run` uses fictional companies
+on the reserved `.example` domain.
 
-**What it does for a seller**
-- **Targets by industry, any stage.** `pgtm run --industry legal,insurance`. Any funding stage qualifies, as long as the company is AI-native.
-  Industry becomes a FindAll match condition, so filtering happens at the source, with citations.
-  Each industry gets its own FindAll run, and an account is kept only if its enriched industry is
-  targeted. Every account links to its official website (never Crunchbase or LinkedIn); competitors
-  and model labs on `findall.exclude_list` are removed; `targeting.seed_accounts` names companies
-  that are always researched for an industry, even if FindAll does not return them.
-  The report has industry and stage filter buttons too.
-- **Alerts you in Slack.** A daily digest of new trigger events (funding, leadership changes,
-  competitor mentions, hiring, launches, partnerships), grouped by account, priority events first,
-  each with the contact to reach and a source link. Events are never sent twice.
-- **Names the right person.** A technical buyer and a backup contact for each account: name,
-  title and public profile link, each with a citation and confidence rating.
+## What it does
+
+```mermaid
+flowchart LR
+  ICP[config/icp.yaml] --> L[Build the list<br/>FindAll]
+  L --> E[Enrich 19 fields<br/>Task API + Basis]
+  E --> V[Verify the provider<br/>Search + Extract]
+  V --> S[Score<br/>confidence-weighted]
+  S --> M[Trigger events<br/>Monitor]
+  S --> B[Briefs + deep research<br/>Task API]
+  S --> C[Buyer emails<br/>Apollo]
+  B --> O[Outreach drafts<br/>Task API → Gmail]
+  S --> K[Buyer-run eval kit<br/>Parallel vs Exa]
+```
+
+- **Finds and qualifies accounts at the source.** Industry, geography and "AI-native or deploying
+  AI agents" are FindAll match conditions, each backed by citations. Existing customers,
+  competitors and model labs are excluded.
+- **Researches every account with evidence.** 19 fields per account (product, AI initiative,
+  segment, current web provider, funding, hiring, technical buyer). Each field carries its sources,
+  reasoning and a high/medium/low confidence rating, and a low-confidence claim counts for less
+  in the score and gets flagged for a human.
+- **Watches for buying signals.** One daily monitor per account returns typed events (funding,
+  launches, leadership changes, hiring, partnerships), posted to Slack as a digest.
+- **Names the buyer and drafts the email.** A technical buyer per account from public sources,
+  verified work emails from Apollo, and a first email per top account that opens with a dated,
+  cited fact. Drafts only; nothing is sent.
+- **Lets the buyer run the eval.** The seller drafts the questions; the buyer writes the answers
+  and locks the kit, and a fingerprint proves nothing changed afterwards. The report shows where
+  Parallel loses as well as where it wins.
+
+## Results from a live run: Parallel vs Exa
+
+One ICP (AI-driven financial services: AI-native fintechs plus banks, trading firms, insurers and
+payments companies that have deployed AI agents or agentic search, US-headquartered or with
+significant US revenue), 100 matches requested, the same pipeline run on both vendors with the
+same prompt, criteria, field descriptions, clean-up and scoring. Run on 2026-11-27.
+
+| | Parallel | Exa |
+|---|---|---|
+| List + enrich | FindAll + Task API | Websets + enrichments |
+| Accounts kept (of 100) | 89 | 100 |
+| Established institutions in the list | 18 | 0 |
+| Research fields filled | 90% | 68% |
+| Answers with a confidence rating | 100% | 0% (Websets returns none) |
+| Technical buyer named | 100% | 72% |
+| Accounts with trigger events, first pull | 42 | 16 |
+| Time to an enriched list | 12 min | 8 min |
+| Search eval recall@5, 12 buyer-locked questions | 92% (fast, basic, advanced) | 83% |
+| Search cost per correct answer | $0.001 (fast) | $0.008 |
+
+The two lists overlapped on only 10 companies. The search eval gap is **too close to call** on 12
+questions (95% range of the gap: −17 to +33 points): Parallel found two answers Exa missed in every
+repeat, and Exa found one that Parallel missed. Exa was faster per search call (0.17s vs 0.66s).
+Exa's run cost is not compared here because Exa does not report Websets enrichment cost per run.
+
+Reproduce it with the commands in [Demo: Parallel vs Exa on one ICP](#demo-parallel-vs-exa-on-one-icp).
+
+## Quick start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pgtm --demo run        # offline, fictional data -> out/demo/report.html
+pytest -q              # unit tests for the hard rules
+```
+
+For live runs, `cp .env.example .env` and add `PARALLEL_API_KEY` (plus `EXA_API_KEY` for the
+comparison). See [Run it](#run-it) for every command.
 
 ## How each Parallel API is used
 
@@ -31,7 +87,7 @@ plus Task API Deep Research.
 | Step | Parallel API | Call | What comes back |
 |---|---|---|---|
 | 1. Build the total addressable market (TAM) | **FindAll** | `client.beta.findall.create(objective, match_conditions, generator="core", exclude_list=…)` | Companies matching every condition, each condition backed by citations |
-| 2. Enrich + rank | **Task API** (via FindAll `enrich`) | `client.beta.findall.enrich(findall_id, processor="core", output_schema=…)` | 14 fields per account (product, use case, provider, funding, industry, stage, hiring, buyer and backup contact), each with **Basis**: citations, reasoning, `high/medium/low` confidence; scored locally |
+| 2. Enrich + rank | **Task API** (via FindAll `enrich`) | `client.beta.findall.enrich(findall_id, processor="core", output_schema=…)` | 14 fields per account in `icp.yaml`, 19 in `icp.finserv.yaml` (product, use case, provider, funding, industry, stage, hiring, buyer and backup contact), each with **Basis**: citations, reasoning, `high/medium/low` confidence; scored locally |
 | 3. Verify | **Search + Extract** | `client.search(objective, search_queries, mode="advanced")` then `client.extract(urls, objective, session_id=…)` | Pages naming each account's current web provider, read in full; exact quotes confirm or correct the field |
 | 4. Buying signals | **Monitor** | `client.monitor.create(type="event_stream", frequency="1d", settings={query, output_schema, include_backfill})` | Structured events (`signal_type`, `summary`, `why_it_matters`), sent to Slack by `pgtm alerts` |
 | 5. Brief | **Task API** | `client.task_run.create(input={…}, processor="core", task_spec={output_schema: json})` | Cited why-now, product angle, likely objection, discovery questions |
@@ -223,6 +279,8 @@ pgtm --workspace finserv app --share         # same page with every email masked
   the API (`exa.monitor_webhook` in the config is a no-store endpoint).
 - **Contacts:** buyer names come from each vendor; work emails come from Apollo (verified only, emails only)
   and are saved to `out/finserv/contacts_emails.csv`.
+- **Private by default:** everything under `out/` (accounts, contacts, gold answers, drafts) is gitignored.
+  Use `app --share` for any copy that leaves your machine.
 
 ## Slack alerts
 
@@ -249,9 +307,9 @@ pgtm --workspace finserv app --share         # same page with every email masked
 
 The Task API fills a technical buyer and a backup contact for each account from public
 business sources (company sites, press, public professional profiles), each with a citation
-and confidence. It does not guess email addresses. For verified emails, import
-`out/accounts.csv` into a data provider such as Clay (name, company domain and profile URL
-are all in the file). Low-confidence or missing contacts are flagged in the report.
+and confidence. It never guesses email addresses. Verified work emails come from a data provider:
+the finserv demo uses Apollo (verified emails only, no phone numbers) on each named buyer.
+Low-confidence or missing contacts are flagged in the report.
 
 ## Edit the ideal customer profile
 
@@ -265,23 +323,27 @@ segment (say, legal AI or insurance underwriting) by editing that file, not the 
 
 ```
 config/icp.yaml          ICP, enrichment schema, scoring, monitors
-config/pricing.yaml      $ per 1K calls (Parallel pricing page, checked 2026-11-24)
+config/icp.finserv.yaml  the financial-services demo workspace (+ Exa settings)
+config/pricing.yaml      $ per 1K calls, Parallel and competitors, with sources
 pgtm/tam.py              FindAll + enrich
 pgtm/score.py            confidence-weighted scoring, CSV
 pgtm/verify.py           Search + Extract provider check
-pgtm/research.py         Task API Deep Research reports
-pgtm/alerts.py           Slack digest of new trigger events
-.github/workflows/       daily alerts schedule
 pgtm/signals.py          Monitor create / pull
+pgtm/alerts.py           Slack digest of new trigger events
 pgtm/brief.py            Task API account briefs
+pgtm/research.py         Task API Deep Research reports
+pgtm/outreach.py         Task API first-email drafts (never sent)
+pgtm/exa_engine.py       the same pipeline on Exa: Websets, Agent, Monitors
 pgtm/evalplan.py         Task API eval plan + gold-question template per account
 pgtm/kit.py              harness kit: init, lock (fingerprint), run, report
 pgtm/gate.py             eval regression gate (demo: exact; live: tolerance bands)
-tests/                   unit tests for the hard rules
-scorecard/baseline.json  saved metrics the gate compares against
+pgtm/app.py              demo app: both vendors side by side (+ app_template.html)
 pgtm/report.py           HTML report
 pgtm/scorecard/          PoC harness + HTML
 pgtm/demo.py             offline client built from the SDK's own response models
+tests/                   unit tests for the hard rules
+scorecard/baseline.json  saved metrics the gate compares against
+.github/workflows/       eval gate on every PR, daily alerts schedule
 ```
 
 Built with `parallel-web` 1.5. The live request paths were checked against a mock
