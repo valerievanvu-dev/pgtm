@@ -39,10 +39,31 @@ def _slim_basis(b: dict) -> dict:
     return out
 
 
+_ISO = re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b")
+_LONG = re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (20\d\d)\b")
+_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def _event_date(s: dict) -> str | None:
+    """The day the event happened, as written in the summary ("On 2026-11-04, ..." or "On December 8, 2026, ...").
+    Monitors stamp each event with the day they found it, which is not the event date, so an undated
+    summary gets None and the page shows the found-on date instead."""
+    text = s.get("summary") or ""
+    m = _ISO.search(text)
+    if m:
+        return m.group(0)
+    m = _LONG.search(text)
+    if m:
+        return f"{m.group(3)}-{_MONTHS.index(m.group(1)) + 1:02d}-{int(m.group(2)):02d}"
+    return None
+
+
 def _slim(a: dict) -> dict:
-    sig = [{k: s.get(k) for k in ("date", "signal_type", "summary", "why_it_matters", "person_name", "person_title")}
+    sig = [{k: s.get(k) for k in ("signal_type", "summary", "why_it_matters", "person_name", "person_title")}
+           | {"date": _event_date(s), "seen": (s.get("date") or "")[:10] or None}
            | {"src": [c.get("url") for b in (s.get("basis") or {}).values() for c in (b.get("citations") or [])][:2]}
            for s in a.get("signals") or []]
+    sig.sort(key=lambda e: (e.get("date") or "", e.get("seen") or ""), reverse=True)
     br = a.get("brief") or {}
     dr = a.get("deep_research") or {}
     return {
