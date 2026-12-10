@@ -506,14 +506,19 @@ function drawer(id) {
 function closeDrawer() { $("#drawer-root").innerHTML = ""; if (location.hash.startsWith("#a-")) history.replaceState(null, "", "#accounts") }
 
 /* ---------------- signals */
+// An event is "new" when it happened in the 30 days before this run.
+function isNew(s) {
+  const d = Date.parse(String(s.date || "").slice(0, 10)), g = Date.parse(String(D.generated || "").slice(0, 10));
+  return d && g && g - d <= 30 * 864e5 && d <= g + 864e5;
+}
 function allEvents() {
   const out = [];
   for (const a of D.accounts) for (const v of ["parallel", "exa"]) for (const s of a.v[v]?.signals || []) out.push({ s, a, v });
-  return out;
+  return out.sort((x, y) => String(y.s.date || "").localeCompare(String(x.s.date || "")) || String(y.s.seen || "").localeCompare(String(x.s.seen || "")));
 }
 function evRow(s, a, v, compact) {
   const t = s.signal_type || "other", src = (s.src || []).filter(safeUrl);
-  return `<div class="card ev" style="--vc:${VC[v]}"><div class="t">${compact ? "" : `<span class="chip ${VK[v]}">${VN[v]}</span><b>${esc(a.name)}</b>`}<span class="chip ${SIG[t] || ""}">${esc(nice(t))}</span>${s.person_name ? `<span class="small">${esc(s.person_name)}${s.person_title ? ", " + esc(s.person_title) : ""}</span>` : ""}<span class="d">${esc(String(s.date || "").slice(0, 10))}</span></div>
+  return `<div class="card ev" style="--vc:${VC[v]}"><div class="t">${compact ? "" : `<span class="chip ${VK[v]}">${VN[v]}</span><b>${esc(a.name)}</b>`}<span class="chip ${SIG[t] || ""}">${esc(nice(t))}</span>${s.person_name ? `<span class="small">${esc(s.person_name)}${s.person_title ? ", " + esc(s.person_title) : ""}</span>` : ""}${isNew(s) ? '<span class="chip good">New</span>' : ""}${s.date ? `<span class="d" title="${s.seen ? "Found by the monitor " + esc(s.seen) : ""}">${esc(String(s.date).slice(0, 10))}</span>` : `<span class="d" title="The source gives no date">undated · found ${esc(s.seen || "")}</span>`}</div>
     <p>${esc(s.summary)}</p>${s.why_it_matters ? `<p class="why">${esc(s.why_it_matters)}</p>` : ""}${src.length ? `<p class="small">${src.map(u => link(u)).join(" · ")}</p>` : ""}</div>`;
 }
 function signals() {
@@ -522,7 +527,7 @@ function signals() {
   const ev = all.filter(x => (ui.sig === "all" || x.v === ui.sig) && (ui.sigType === "all" || (x.s.signal_type || "other") === ui.sigType));
   const n = v => all.filter(x => x.v === v).length;
   const tchips = [["all", "All types", all.length]].concat(types.map(t => [t, nice(t), all.filter(x => (x.s.signal_type || "other") === t).length]));
-  return `<section><span class="eyebrow">Monitor · daily · same query and schema</span><h1 style="margin-top:10px">Trigger events</h1><p class="lede">One monitor per account on each side. These are the events from the first pull. Each has a type, a summary, why it matters for a sale, and its sources.</p></section>
+  return `<section><span class="eyebrow">Monitor · daily · same query and schema</span><h1 style="margin-top:10px">Trigger events</h1><p class="lede">One monitor per account on each side. Newest first, by the day each event happened. Each has a type, a summary, why it matters for a sale, and its sources.</p></section>
     <section class="card pad" style="display:grid;gap:14px"><div class="toolbar"><div class="seg" role="group">${[["all", "Both vendors"], ["parallel", `<span class="dot p"></span>Parallel · ${n("parallel")}`], ["exa", `<span class="dot e"></span>Exa · ${n("exa")}`]].map(([v, l]) => `<button data-sig="${v}" aria-pressed="${ui.sig === v}">${l}</button>`).join("")}</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${tchips.map(([t, l, c]) => `<button class="chip fchip ${t === "all" ? "" : SIG[t] || ""}" data-sigtype="${t}" aria-pressed="${ui.sigType === t}">${esc(l)} <span class="num">${c}</span></button>`).join("")}</div></section>
     <div class="tl">${ev.slice(0, 200).map(x => evRow(x.s, x.a, x.v)).join("") || '<div class="card empty">No events match.</div>'}</div>
