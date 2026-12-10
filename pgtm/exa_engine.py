@@ -264,6 +264,18 @@ def pull_monitor(mon: dict) -> list[dict]:
     return []
 
 
+def merge_events(old: list[dict], new: list[dict], keep: int = 40) -> list[dict]:
+    """Earlier events plus the new run's, with repeats dropped (same event id or same summary)."""
+    seen, out = set(), []
+    for e in new + old:
+        key = (e.get("event_id"), " ".join(str(e.get("summary") or "").lower().split()))
+        if key[0] in seen or key[1] in seen:
+            continue
+        seen.update(k for k in key if k)
+        out.append(e)
+    return out[:keep]
+
+
 # ---------------------------------------------------------------- orchestration
 def run(stage: str = "all") -> None:
     from .score import score_account
@@ -319,7 +331,8 @@ def run(stage: str = "all") -> None:
         with ThreadPoolExecutor(max_workers=5) as pool:
             for m, ev in zip(mons, pool.map(pull_monitor, mons)):
                 if m["account"] in by:
-                    by[m["account"]]["signals"] = ev
+                    # Each pull returns only the latest monitor run, so keep earlier events too.
+                    by[m["account"]]["signals"] = merge_events(by[m["account"]].get("signals") or [], ev)
                 print(f"  {m['account']}: {len(ev)} event(s)")
         st["monitors"] = mons
         timings["signals_s"] = round(time.time() - t0)
