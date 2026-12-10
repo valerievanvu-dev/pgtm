@@ -643,13 +643,20 @@ document.addEventListener("change", e => {
   if (e.target.id === "f-sort") { ui.sort = e.target.value; render() }
 });
 window.addEventListener("hashchange", () => { render(); if (!location.hash.startsWith("#a-")) window.scrollTo(0, 0) });
-fetch("data.json").then(r => r.json()).then(d => {
-  D = d;
-  const P = d.stats.parallel, E = d.stats.exa;
-  $("#runcard").innerHTML = `<span class="live">Live data</span><div class="row"><span>Run</span><b>${esc(d.generated.slice(0, 10))}</b></div>
+// Load data.json, skipping any cached copy. An open tab checks again when it comes back into view,
+// so a page left open across a redeploy picks up the new run without a manual reload.
+function load(first) {
+  return fetch("data.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
+    if (!first && D && d.generated === D.generated) return;
+    D = d;
+    const P = d.stats.parallel, E = d.stats.exa;
+    $("#runcard").innerHTML = `<span class="live">Live data</span><div class="row"><span>Run</span><b>${esc(d.generated.slice(0, 10))}</b></div>
     <div class="row"><span><span class="dot p"></span> Parallel</span><b>${money(P.cost.total)}</b></div><div class="row"><span><span class="dot e"></span> Exa*</span><b>${money(E.cost.total)}</b></div>
     <div class="row"><span>Eval lock</span><b>${esc(d.eval?.locked || "–")}</b></div>`;
-  $("#foot").innerHTML = `Generated ${esc(d.generated)} from live API runs. Parallel: FindAll, Task API, Search, Extract, Monitor. Exa: Websets, Agent, Monitors. Contacts: Apollo (verified emails only). Built with parallel-gtm-engine.`;
-  render();
-}).catch(err => { $("#view").innerHTML = `<div class="card empty">Could not load data.json (${esc(err.message)}). Serve this folder over HTTP.</div>` });
+    $("#foot").innerHTML = `Generated ${esc(d.generated)} from live API runs. Parallel: FindAll, Task API, Search, Extract, Monitor. Exa: Websets, Agent, Monitors. Contacts: Apollo (verified emails only). Built with parallel-gtm-engine.`;
+    render();
+  });
+}
+load(true).catch(err => { $("#view").innerHTML = `<div class="card empty">Could not load data.json (${esc(err.message)}). Serve this folder over HTTP.</div>` });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(false).catch(() => {}) });
 </script>
