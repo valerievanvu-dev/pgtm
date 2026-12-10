@@ -224,3 +224,41 @@ evalplan:
 deep_research:
   top_n: 3
   processor: pro                 # pro, ultra (deeper, slower, pricier); see config/pricing.yaml
+
+# Existing Parallel customers (public evidence: case studies on parallel.ai, logos on its pricing and home pages,
+# checked 2026-12-09). They are an expansion motion, so they never appear in the account list or the CRM.
+# Not exhaustive: add your own list of customers here. `url` is optional; names match after normalizing.
+parallel_customers:
+  - {name: Eve, url: https://eve.legal}
+  - {name: Bretton, url: https://bretton.com}
+  - {name: GC AI, url: https://gc.ai}
+  - {name: Harvey}
+  - {name: Finch}
+  - {name: AcuityMD}
+  - {name: Genpact}
+  - {name: Rogo}
+  - {name: Modal}
+  - {name: Merge}
+  - {name: Actively}
+  - {name: AirOps}
+  - {name: Amp}
+  - {name: Browserbase}
+  - {name: Build}
+  - {name: Day AI}
+  - {name: Gumloop}
+  - {name: Kepler}
+  - {name: LangChain}
+  - {name: Lindy}
+  - {name: Nooks}
+  - {name: Opendoor}
+  - {name: Profound}
+  - {name: Starbridge}
+  - {name: Pfizer}
+  - {name: Notion}
+  - {name: Vercel}
+  - {name: Replit}
+  - {name: Convoke}
+  - {name: Poke}
+  - {name: Serval}
+  - {name: Granola}
+  - {name: Lovable}

@@ -41,6 +41,7 @@ def _main(argv: list[str] | None = None) -> None:
     ep.add_argument("--top", type=int, help="how many top accounts (default: evalplan.top_n in config/icp.yaml)")
     ep.add_argument("--hard", action="store_true", help="harder questions (described not named, buried, two hops) for when a first set scores ~100%% everywhere")
     sub.add_parser("report", help="write out/report.html")
+    sub.add_parser("crm", help="write out/crm.csv: the account list for a CRM, without existing Parallel customers")
     al = sub.add_parser("alerts", help="pull new Monitor events, re-score, post a Slack digest (run daily)")
     al.add_argument("--dry-run", action="store_true", help="build the message without posting it")
     al.add_argument("--no-refresh", action="store_true", help="do not re-enrich lead fields affected by new events")
@@ -73,6 +74,11 @@ def _main(argv: list[str] | None = None) -> None:
         from . import config, kit
         config.use_demo(a.demo)
         kit.main(None, a)
+        return
+    if a.cmd == "crm":  # reads saved state only, no API calls
+        from . import config, crm
+        config.use_demo(a.demo)
+        crm.write()
         return
     if a.cmd == "app":
         from . import app, config

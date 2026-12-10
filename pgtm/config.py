@@ -126,7 +126,7 @@ def homepage(url: str) -> str:
 def excluded(name: str, url: str, cfg: dict[str, Any]) -> str | None:
     """Name of the exclude_list entry this account matches, if any."""
     d, n = domain(url), _norm(name)
-    for ex in cfg["findall"].get("exclude_list") or []:
+    for ex in (cfg["findall"].get("exclude_list") or []) + (cfg.get("parallel_customers") or []):
         ed = domain(ex.get("url", ""))
         if (ed and d and (d == ed or d.endswith("." + ed))) or (_norm(ex["name"]) and _norm(ex["name"]) == n):
             return ex["name"]
